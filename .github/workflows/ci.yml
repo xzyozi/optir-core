@@ -1,0 +1,102 @@
+name: CI
+
+# 言語非依存の CI 入口。プロジェクト固有のビルド・テストは次の契約で実行する。
+#   - .github/ci.sh
+#   - Makefile の `ci` ターゲット
+#
+# 契約が無い場合の扱いは、ソースコードの有無で動的に決める。
+#   - ソースコードがある(派生プロジェクト): 設定漏れとして失敗する
+#   - ソースコードがない(このテンプレート自体): 警告のみで成功する
+# リポジトリ変数 CI_REQUIRE_CONTRACT で上書きできる。
+#   - true : 契約が無ければ常に失敗する
+#   - false: 契約が無くても常に成功する(警告のみ)
+#   - 未設定: 上記の自動判定
+
+on:
+  pull_request:
+    branches: [ main, develop ]
+  push:
+    branches: [ main, develop ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同一ブランチ・PRへの連続pushでは、古い実行をキャンセルする。
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect project CI contract
+        id: detect
+        shell: bash
+        run: |
+          if [ -f ".github/ci.sh" ]; then
+            echo "runner=script" >> "$GITHUB_OUTPUT"
+          elif [ -f "Makefile" ] && grep -Eq '^ci[[:space:]]*:' Makefile; then
+            echo "runner=make" >> "$GITHUB_OUTPUT"
+          else
+            echo "runner=none" >> "$GITHUB_OUTPUT"
+          fi
+
+          # ソースコードの有無を判定する。
+          # テンプレート資産(.github/、docs/、templates/、tests/)と作業用の tmp_script/ は除く。
+          source_file="$(git ls-files \
+            | grep -Ev '^(\.github|docs|templates|tests|tmp_script)/' \
+            | grep -Eim1 '\.(py|ts|tsx|js|jsx|mjs|cjs|rs|go|java|kt|cs|c|cc|cpp|h|hpp|rb|php|swift)$' || true)"
+          if [ -n "$source_file" ]; then
+            echo "has_source=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_source=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run project CI script
+        if: steps.detect.outputs.runner == 'script'
+        shell: bash
+        run: bash .github/ci.sh
+
+      - name: Run Makefile CI target
+        if: steps.detect.outputs.runner == 'make'
+        shell: bash
+        run: make ci
+
+      - name: Handle missing project CI contract
+        if: steps.detect.outputs.runner == 'none'
+        shell: bash
+        env:
+          REQUIRE_CONTRACT: ${{ vars.CI_REQUIRE_CONTRACT }}
+          HAS_SOURCE: ${{ steps.detect.outputs.has_source }}
+        run: |
+          message="No project CI contract found (.github/ci.sh or a Makefile 'ci' target)."
+          fail=false
+          if [ "$REQUIRE_CONTRACT" = "true" ]; then
+            fail=true
+          elif [ "$REQUIRE_CONTRACT" != "false" ] && [ "$HAS_SOURCE" = "true" ]; then
+            fail=true
+          fi
+
+          {
+            echo "### Project CI contract is missing"
+            echo
+            echo "$message"
+            echo
+            echo "- source code detected: \`$HAS_SOURCE\`"
+            echo "- CI_REQUIRE_CONTRACT: \`${REQUIRE_CONTRACT:-auto}\`"
+            echo "- result: \`$([ "$fail" = true ] && echo fail || echo warning)\`"
+            echo
+            echo "Add \`.github/ci.sh\` or a Makefile target named \`ci\` to enable project checks."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$fail" = true ]; then
+            echo "::error::$message Project-specific checks were NOT run."
+            exit 1
+          fi
+          echo "::warning::$message Project-specific checks were NOT run (no source code detected)."
