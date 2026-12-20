@@ -1,13 +1,15 @@
 mod ab;
 mod codec;
+mod profile;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use optir_core::{ClarabelSolver, OptimizationSolver, SolveConfig};
+use optir_core::{ClarabelSolver, OptimizationSolver};
 
 use crate::ab::{collect_json_files, run_ab_comparison};
-use crate::codec::{load_config_file, load_snapshot_file, outcome_to_json};
+use crate::codec::{load_snapshot_file, outcome_to_json};
+use crate::profile::{apply_constraint_overrides, load_profile_file, LoadedProfile};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -68,16 +70,18 @@ fn run_replay(args: &[String]) -> Result<(), String> {
     }
 
     let snap_path = snapshot_path.ok_or("replay requires <snapshot.json>")?;
-    let snapshot = load_snapshot_file(&snap_path)?;
-    let config = match config_path {
-        Some(p) => load_config_file(&p)?,
-        None => SolveConfig::default(),
+    let raw_snapshot = load_snapshot_file(&snap_path)?;
+    let profile = match config_path {
+        Some(p) => load_profile_file(&p)?,
+        None => LoadedProfile::default_empty(),
     };
+    let snapshot = apply_constraint_overrides(&raw_snapshot, &profile.constraints);
 
     let solver = ClarabelSolver;
-    let outcome = solver.solve(&snapshot, &config);
-    let json = serde_json::to_string_pretty(&outcome_to_json(&outcome))
-        .map_err(|e| format!("failed to serialize outcome: {e}"))?;
+    let outcome = solver.solve(&snapshot, &profile.config);
+    let json =
+        serde_json::to_string_pretty(&outcome_to_json(&outcome, profile.profile_hash.as_deref()))
+            .map_err(|e| format!("failed to serialize outcome: {e}"))?;
     println!("{json}");
     Ok(())
 }
@@ -128,12 +132,12 @@ fn run_ab(args: &[String]) -> Result<(), String> {
     }
 
     let baseline = match baseline_path {
-        Some(p) => load_config_file(&p)?,
-        None => SolveConfig::default(),
+        Some(p) => load_profile_file(&p)?,
+        None => LoadedProfile::default_empty(),
     };
     let candidate = match candidate_path {
-        Some(p) => load_config_file(&p)?,
-        None => SolveConfig::default(),
+        Some(p) => load_profile_file(&p)?,
+        None => LoadedProfile::default_empty(),
     };
 
     let solver = ClarabelSolver;
@@ -146,6 +150,6 @@ fn run_ab(args: &[String]) -> Result<(), String> {
 
 fn print_usage() {
     eprintln!(
-        "Usage:\n  optir-cli replay <snapshot.json> [--config <config.json>]\n  optir-cli ab <corpus_dir> [--baseline <a.json>] [--candidate <b.json>]"
+        "Usage:\n  optir-cli replay <snapshot.json> [--config <config.json|profile.toml>]\n  optir-cli ab <corpus_dir> [--baseline <a.json|a.toml>] [--candidate <b.json|b.toml>]"
     );
 }

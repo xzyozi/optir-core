@@ -1,15 +1,19 @@
 use std::path::Path;
 
-use optir_core::{
-    OptimizationSnapshot, OptimizationSolver, SolveConfig, SolveOutcome, SolveStatus,
-};
+use optir_core::{OptimizationSnapshot, OptimizationSolver, SolveOutcome, SolveStatus};
 use serde::Serialize;
+
+use crate::profile::{apply_constraint_overrides, LoadedProfile};
 
 #[derive(Debug, Serialize)]
 pub struct AbReport {
     pub total_snapshots: usize,
     pub baseline_config_hash: String,
     pub candidate_config_hash: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub baseline_profile_hash: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub candidate_profile_hash: Option<String>,
     pub baseline_fallback_rate: f64,
     pub candidate_fallback_rate: f64,
     pub baseline_p95_ms: f64,
@@ -42,8 +46,8 @@ pub struct CaseDelta {
 pub fn run_ab_comparison(
     solver: &dyn OptimizationSolver,
     snapshots: &[OptimizationSnapshot],
-    baseline: &SolveConfig,
-    candidate: &SolveConfig,
+    baseline: &LoadedProfile,
+    candidate: &LoadedProfile,
 ) -> AbReport {
     let mut base_times = Vec::with_capacity(snapshots.len());
     let mut cand_times = Vec::with_capacity(snapshots.len());
@@ -53,8 +57,10 @@ pub fn run_ab_comparison(
     let mut cases = Vec::with_capacity(snapshots.len());
 
     for snap in snapshots {
-        let out_a = solver.solve(snap, baseline);
-        let out_b = solver.solve(snap, candidate);
+        let snap_a = apply_constraint_overrides(snap, &baseline.constraints);
+        let snap_b = apply_constraint_overrides(snap, &candidate.constraints);
+        let out_a = solver.solve(&snap_a, &baseline.config);
+        let out_b = solver.solve(&snap_b, &candidate.config);
 
         base_times.push(out_a.solve_time_ms);
         cand_times.push(out_b.solve_time_ms);
@@ -67,8 +73,8 @@ pub fn run_ab_comparison(
 
         let slack_a = total_slack(&out_a);
         let slack_b = total_slack(&out_b);
-        let chatter_a = chatter_l2(snap, &out_a);
-        let chatter_b = chatter_l2(snap, &out_b);
+        let chatter_a = chatter_l2(&snap_a, &out_a);
+        let chatter_b = chatter_l2(&snap_b, &out_b);
 
         let obj_a = total_objective(&out_a);
         let obj_b = total_objective(&out_b);
@@ -114,8 +120,10 @@ pub fn run_ab_comparison(
     let denom = snapshots.len().max(1) as f64;
     AbReport {
         total_snapshots: snapshots.len(),
-        baseline_config_hash: baseline.canonical_hash(),
-        candidate_config_hash: candidate.canonical_hash(),
+        baseline_config_hash: baseline.config.canonical_hash(),
+        candidate_config_hash: candidate.config.canonical_hash(),
+        baseline_profile_hash: baseline.profile_hash.clone(),
+        candidate_profile_hash: candidate.profile_hash.clone(),
         baseline_fallback_rate: base_fallbacks as f64 / denom,
         candidate_fallback_rate: cand_fallbacks as f64 / denom,
         baseline_p95_ms: percentile(&mut base_times.clone(), 0.95),

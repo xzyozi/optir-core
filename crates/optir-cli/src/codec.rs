@@ -239,6 +239,8 @@ pub struct OutcomeJson<'a> {
     pub snapshot_id: &'a str,
     pub schema_version: &'a str,
     pub config_hash: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile_hash: Option<&'a str>,
     pub status: &'static str,
     pub reason_code: &'static str,
     pub values: &'a BTreeMap<String, f64>,
@@ -288,7 +290,7 @@ pub struct WarningJson<'a> {
     pub metric: f64,
 }
 
-pub fn outcome_to_json(o: &SolveOutcome) -> OutcomeJson<'_> {
+pub fn outcome_to_json<'a>(o: &'a SolveOutcome, profile_hash: Option<&'a str>) -> OutcomeJson<'a> {
     let status = match o.status {
         SolveStatus::Optimal => "OPTIMAL",
         SolveStatus::Fallback => "FALLBACK",
@@ -308,6 +310,7 @@ pub fn outcome_to_json(o: &SolveOutcome) -> OutcomeJson<'_> {
         snapshot_id: &o.snapshot_id,
         schema_version: &o.schema_version,
         config_hash: &o.config_hash,
+        profile_hash,
         status,
         reason_code,
         values: &o.values,
