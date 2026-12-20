@@ -249,3 +249,111 @@ fn max_iter_limit_triggers_deterministic_fallback() {
     assert_eq!(out.status, SolveStatus::Fallback);
     assert_eq!(out.reason_code, ReasonCode::MaxIter);
 }
+
+#[test]
+fn budget_ms_zero_triggers_timeout_fallback() {
+    let solver = ClarabelSolver;
+    let snap = simple_qp_snapshot();
+    let cfg = SolveConfig {
+        deterministic_mode: false,
+        budget_ms: 0,
+        ..SolveConfig::default()
+    };
+    let out = solver.solve(&snap, &cfg);
+    assert_eq!(out.status, SolveStatus::Fallback);
+    assert_eq!(out.reason_code, ReasonCode::Timeout);
+}
+
+#[test]
+fn lexicographic_slack_locks_with_default_tol_for_linear_and_quad_stage1() {
+    let solver = ClarabelSolver;
+    let snap = OptimizationSnapshot {
+        schema_version: "0.1".to_string(),
+        snapshot_id: "lex_slack_lock".to_string(),
+        problem_class: ProblemClass::Qp,
+        variables: vec![
+            VariableSpec {
+                id: "x0".to_string(),
+                lower: 0.0,
+                upper: 2.0,
+                x_ref: 0.0,
+                linear_cost: 0.0,
+                cost_group: None,
+                change_penalty_group: None,
+                stage: 2,
+            },
+            VariableSpec {
+                id: "x1".to_string(),
+                lower: 0.0,
+                upper: 0.4,
+                x_ref: 0.0,
+                linear_cost: 1.0,
+                cost_group: None,
+                change_penalty_group: None,
+                stage: 2,
+            },
+        ],
+        quad_terms: vec![
+            QuadTerm {
+                var_i: "x0".to_string(),
+                var_j: "x0".to_string(),
+                value: 1.0,
+                cost_group: None,
+                stage: 2,
+            },
+            QuadTerm {
+                var_i: "x1".to_string(),
+                var_j: "x1".to_string(),
+                value: 1.0,
+                cost_group: None,
+                stage: 2,
+            },
+        ],
+        constraints: vec![
+            ConstraintSpec {
+                id: "hard_sum".to_string(),
+                lower: 1.2,
+                upper: 2.0,
+                entries: vec![
+                    SparseEntry {
+                        var_id: "x0".to_string(),
+                        value: 1.0,
+                    },
+                    SparseEntry {
+                        var_id: "x1".to_string(),
+                        value: 1.0,
+                    },
+                ],
+                is_soft: false,
+                slack_group_upper: None,
+                slack_group_lower: None,
+                stage: 1,
+            },
+            ConstraintSpec {
+                id: "soft_cap_x0".to_string(),
+                lower: 0.0,
+                upper: 0.3,
+                entries: vec![SparseEntry {
+                    var_id: "x0".to_string(),
+                    value: 1.0,
+                }],
+                is_soft: true,
+                slack_group_upper: None,
+                slack_group_lower: None,
+                stage: 1,
+            },
+        ],
+    };
+
+    for slack_quad_weight in [0.0, 100.0] {
+        let cfg = SolveConfig {
+            deterministic_mode: true,
+            default_slack_weight: 10.0,
+            slack_quad_weight,
+            ..SolveConfig::default()
+        };
+        let out = solver.solve(&snap, &cfg);
+        assert_eq!(out.status, SolveStatus::Optimal);
+        assert!((out.slacks["soft_cap_x0"].upper - 0.5).abs() < 1e-4);
+    }
+}
