@@ -1,0 +1,77 @@
+{
+  "schema_version": "0.1",
+  "snapshot_id": "alloc_02_active_bound",
+  "problem_class": "qp",
+  "metadata": {
+    "structure_pattern": "allocation_qp",
+    "scenario_kind": "active_bound",
+    "description": "配分上限および線形リスク予算制約に接触する断面。active_constraints と duals の発現を確認する。"
+  },
+  "variables": [
+    {
+      "id": "delta_u0",
+      "lower": -0.10,
+      "upper": 0.12,
+      "x_ref": 0.0,
+      "linear_cost": -0.22,
+      "cost_group": "return_linear",
+      "change_penalty_group": "turnover_quad",
+      "stage": 1
+    },
+    {
+      "id": "delta_u1",
+      "lower": -0.10,
+      "upper": 0.25,
+      "x_ref": 0.0,
+      "linear_cost": -0.14,
+      "cost_group": "return_linear",
+      "change_penalty_group": "turnover_quad",
+      "stage": 1
+    },
+    {
+      "id": "delta_u2",
+      "lower": -0.15,
+      "upper": 0.15,
+      "x_ref": 0.0,
+      "linear_cost": 0.02,
+      "cost_group": "return_linear",
+      "change_penalty_group": "turnover_quad",
+      "stage": 1
+    }
+  ],
+  "quad_terms": [
+    {"var_i": "delta_u0", "var_j": "delta_u0", "value": 0.25, "cost_group": "risk_cov", "stage": 1},
+    {"var_i": "delta_u1", "var_j": "delta_u1", "value": 0.20, "cost_group": "risk_cov", "stage": 1},
+    {"var_i": "delta_u2", "var_j": "delta_u2", "value": 0.15, "cost_group": "risk_cov", "stage": 1},
+    {"var_i": "delta_u0", "var_j": "delta_u1", "value": 0.06, "cost_group": "risk_cov", "stage": 1}
+  ],
+  "constraints": [
+    {
+      "id": "sector_cap_a",
+      "lower": -0.20,
+      "upper": 0.15,
+      "entries": [
+        {"var_id": "delta_u0", "value": 1.0},
+        {"var_id": "delta_u1", "value": 0.9}
+      ],
+      "is_soft": false,
+      "slack_group_upper": null,
+      "slack_group_lower": null,
+      "stage": 1
+    },
+    {
+      "id": "net_neutral_band",
+      "lower": -0.02,
+      "upper": 0.02,
+      "entries": [
+        {"var_id": "delta_u0", "value": 1.0},
+        {"var_id": "delta_u1", "value": 1.0},
+        {"var_id": "delta_u2", "value": 1.0}
+      ],
+      "is_soft": false,
+      "slack_group_upper": null,
+      "slack_group_lower": null,
+      "stage": 1
+    }
+  ]
+}

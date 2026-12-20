@@ -1,0 +1,64 @@
+{
+  "schema_version": "0.1",
+  "snapshot_id": "seqctrl_02_active_bound",
+  "problem_class": "qp",
+  "metadata": {
+    "structure_pattern": "sequential_ctrl",
+    "scenario_kind": "active_bound",
+    "description": "優先調整弁が上下限に張り付き、多角形線形近似境界または副次調整弁の境界で制約活性となる断面。"
+  },
+  "variables": [
+    {
+      "id": "ctrl_primary_delta",
+      "lower": -0.10,
+      "upper": 0.10,
+      "x_ref": 0.0,
+      "linear_cost": 0.01,
+      "cost_group": "primary_effort",
+      "change_penalty_group": "chatter_guard",
+      "stage": 1
+    },
+    {
+      "id": "ctrl_secondary_delta",
+      "lower": -0.25,
+      "upper": 0.0,
+      "x_ref": 0.0,
+      "linear_cost": 0.08,
+      "cost_group": "secondary_curtail",
+      "change_penalty_group": "chatter_guard",
+      "stage": 2
+    }
+  ],
+  "quad_terms": [
+    {"var_i": "ctrl_primary_delta", "var_j": "ctrl_primary_delta", "value": 0.05, "cost_group": "chatter_guard", "stage": 1},
+    {"var_i": "ctrl_secondary_delta", "var_j": "ctrl_secondary_delta", "value": 0.20, "cost_group": "chatter_guard", "stage": 2}
+  ],
+  "constraints": [
+    {
+      "id": "obs_band_0",
+      "lower": -0.08,
+      "upper": -0.05,
+      "entries": [
+        {"var_id": "ctrl_primary_delta", "value": 0.50},
+        {"var_id": "ctrl_secondary_delta", "value": 0.35}
+      ],
+      "is_soft": false,
+      "slack_group_upper": null,
+      "slack_group_lower": null,
+      "stage": 1
+    },
+    {
+      "id": "coupled_cap_poly_0",
+      "lower": -0.20,
+      "upper": 0.20,
+      "entries": [
+        {"var_id": "ctrl_primary_delta", "value": 0.707},
+        {"var_id": "ctrl_secondary_delta", "value": 0.707}
+      ],
+      "is_soft": false,
+      "slack_group_upper": null,
+      "slack_group_lower": null,
+      "stage": 1
+    }
+  ]
+}
