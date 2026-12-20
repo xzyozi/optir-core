@@ -90,6 +90,7 @@ pub struct WireConfig {
     pub verify_primal_tol: f64,
     pub scale_ratio_warn_threshold: f64,
     pub weight_ratio_warn_threshold: f64,
+    pub min_linear_cost_for_ratio: f64,
     pub min_diag_quad_warn_threshold: f64,
 }
 
@@ -291,6 +292,7 @@ impl From<&SolveConfig> for WireConfig {
             verify_primal_tol: c.verify_primal_tol,
             scale_ratio_warn_threshold: c.scale_ratio_warn_threshold,
             weight_ratio_warn_threshold: c.weight_ratio_warn_threshold,
+            min_linear_cost_for_ratio: c.min_linear_cost_for_ratio,
             min_diag_quad_warn_threshold: c.min_diag_quad_warn_threshold,
         }
     }
@@ -318,6 +320,7 @@ impl From<WireConfig> for SolveConfig {
             verify_primal_tol: w.verify_primal_tol,
             scale_ratio_warn_threshold: w.scale_ratio_warn_threshold,
             weight_ratio_warn_threshold: w.weight_ratio_warn_threshold,
+            min_linear_cost_for_ratio: w.min_linear_cost_for_ratio,
             min_diag_quad_warn_threshold: w.min_diag_quad_warn_threshold,
         }
     }

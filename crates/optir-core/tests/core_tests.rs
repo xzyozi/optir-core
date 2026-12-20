@@ -357,3 +357,40 @@ fn lexicographic_slack_locks_with_default_tol_for_linear_and_quad_stage1() {
         assert!((out.slacks["soft_cap_x0"].upper - 0.5).abs() < 1e-4);
     }
 }
+
+#[test]
+fn tiny_linear_signal_does_not_trigger_weight_ratio_noise() {
+    let solver = ClarabelSolver;
+    let mut quiet = simple_qp_snapshot();
+    quiet.variables[0].linear_cost = -0.0005;
+    // Near-zero off-diagonal correlation must not trigger LARGE_WEIGHT_RATIO (#19).
+    quiet.quad_terms[2].value = 0.0005;
+    quiet.constraints[0].is_soft = true;
+    let cfg = SolveConfig {
+        deterministic_mode: true,
+        default_slack_weight: 50.0,
+        ..SolveConfig::default()
+    };
+    let out_quiet = solver.solve(&quiet, &cfg);
+    assert_eq!(out_quiet.status, SolveStatus::Optimal);
+    assert!(
+        !out_quiet
+            .diagnostics
+            .warnings
+            .iter()
+            .any(|w| w.code == "LARGE_WEIGHT_RATIO"),
+        "quiet linear signal should not emit LARGE_WEIGHT_RATIO: {:?}",
+        out_quiet.diagnostics.warnings
+    );
+
+    // Genuine extreme ratio between normal-scale weights must still warn.
+    let mut extreme = simple_qp_snapshot();
+    extreme.variables[0].linear_cost = -1.0;
+    extreme.variables[1].linear_cost = -1e5;
+    let out_extreme = solver.solve(&extreme, &cfg);
+    assert!(out_extreme
+        .diagnostics
+        .warnings
+        .iter()
+        .any(|w| w.code == "LARGE_WEIGHT_RATIO"));
+}

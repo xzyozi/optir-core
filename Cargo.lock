@@ -262,6 +262,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "optir-ffi"
+version = "0.1.0"
+dependencies = [
+ "optir-core",
+ "optir-runtime",
+ "serde_json",
+]
+
+[[package]]
 name = "optir-runtime"
 version = "0.1.0"
 dependencies = [

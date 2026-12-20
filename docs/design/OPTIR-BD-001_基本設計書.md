@@ -106,6 +106,7 @@ flowchart LR
 | `optir-core::solver` | コア論理 | ソルバポート抽象、`W/U/L` 展開、多段階求解、自己検算、メタデータ生成を行う | `ir`, `config`, `diagnostics`, `clarabel` |
 | `optir-cli` | 外部境界層 | JSON ファイルのデコード／エンコード、単体 `replay`、バッチ `ab` 比較、および汎用制約・調整項目 TOML の読込・合成を実行する | `optir-core`, `serde_json`, `toml` |
 | `optir-runtime` | 実行・隔離・検証層（Step 3） | 第2層 `OutcomeVerifier` 強制通過・`FallbackPolicy`・`AuditRecord`（`N-03`/`N-04`）、オンメモリ・パイプ IPC 隔離実行 `IsolatedProcessSolver`（`A-02`）、および汎用 2 パターン検証アダプタ（`AC-02`）を提供する | `optir-core`, `serde_json` |
+| `optir-ffi` / `optir_py` | 外部言語境界層（`#20`） | 同一プロセス内メモリバッファ経由の C ABI 共有ライブラリ（`optir_ffi.h`）とゼロ依存 Python `ctypes` ラッパー（`OptirClient`）を提供する | `optir-core`, `optir-runtime`, `serde_json` |
 
 ---
 
@@ -132,3 +133,4 @@ flowchart LR
 | Rev.0.2 | 2026-12-20 | xzyozi | 汎用制約・調整項目の外部 TOML 管理境界（外部層責務・非常数管理方針）を追記 |
 | Rev.0.3 | 2026-12-20 | xzyozi | Step 3 `optir-runtime`（第2層 `Verifier`・オンメモリパイプ隔離・汎用 2 パターン検証）をコンポーネント表へ反映 |
 | Rev.0.4 | 2026-12-20 | xzyozi | MVP v0.1 Step 1–3（PR #13〜#17）完了・CI 合格に伴い `status: approved` へ昇格 |
+| Rev.0.5 | 2026-12-20 | xzyozi | `#20` 同一プロセス・インメモリ外部言語境界（`optir-ffi` / `optir_py`）をコンポーネント表へ反映 |

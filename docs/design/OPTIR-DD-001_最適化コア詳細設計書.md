@@ -80,7 +80,8 @@ stateDiagram-v2
    - 変数配列空、重複 ID、未定義変数参照、`NaN`・`x_ref`/`linear_cost`/`quad_terms`/`entries` の非有限値、負の重みは `ReasonCode::InvalidInput` で拒否する。
    - ランプ幅適用後の変数上下限または制約上下限で `lower > upper` となる場合は `ReasonCode::InvalidBounds` で拒否する。
    - 制約非零係数レンジ比（`scale_ratio_warn_threshold` 超過 → `LARGE_COEFF_RANGE`）、有効重み倍率（`weight_ratio_warn_threshold` 超過 → `LARGE_WEIGHT_RATIO`）、極小対角二次項（`min_diag_quad_warn_threshold` 未満 → `TINY_QUAD_DIAG`）を構造化警告として記録する。
-   - 制限事項: 係数比が小さい近共線制約（例: `a2 = [1, 1 + 1e-8]`）は比ベースの事前警告では検出されないため、将来の条件数・ランク診断拡張候補とする（[OPTIR-TEST-001 §5.3](../test/OPTIR-TEST-001_テスト計画・結果報告書.md)）。
+   - **実測に基づくノイズ抑制（`#19`）**: 有効重み倍率チェックの対象から、ゼロ近傍の一次信号係数（`min_linear_cost_for_ratio` 未満、既定 `1e-3`）および非対角二次相関項（`var_i != var_j`、弱相関は不良条件ではないため）を除外し、静穏断面での誤警告を抑止する。
+   - **許容済み制限事項（`#19`）**: 係数比が小さい近共線制約（例: `a2 = [1, 1 + 1e-8]`）は比ベースの事前警告では検出されない（`O(n^3)` ランク診断は見送り、必要に応じて外側 `Verifier` で感度検査する）。
 2. **ソフト制約 `W/U/L` 展開（`F-05`, `F-06`）**:
    - `is_soft == true` の制約ごとに非負スラック変数 $U_c \ge 0$（上限逸脱）、$L_c \ge 0$（下限逸脱）を追加し、$a_c^T x - U_c \le u_c$ および $-a_c^T x - L_c \le -l_c$ として定式化する。
    - 目的関数には設定由来の一次重みと二次重み `slack_quad_weight` を付与し、`SolveOutcome.slacks` へ `upper` / `lower` を分離して返す。
@@ -119,3 +120,4 @@ stateDiagram-v2
 | Rev.0.2 | 2026-12-20 | xzyozi | Step 2 実証検証実験の結果（近共線制約、線形 Stage 1 `ε_lex` 境界、非対角接平面ドリフト、内点法双対残渣）および `TC-010`/`TC-011` 対応を反映 |
 | Rev.0.3 | 2026-12-20 | xzyozi | 外部 TOML プロファイルの責務外明記（外部層で合成しインメモリ DTO のみを受領）を追記 |
 | Rev.0.4 | 2026-12-20 | xzyozi | MVP v0.1 Step 1–3（PR #13〜#17）完了・CI 合格に伴い `status: approved` へ昇格 |
+| Rev.0.5 | 2026-12-20 | xzyozi | `#19` 実データ検証で判明した `LARGE_WEIGHT_RATIO` ノイズ抑制（`min_linear_cost_for_ratio`・対角二次項限定）およびエッジケース許容方針を反映 |

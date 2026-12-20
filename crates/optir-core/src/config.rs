@@ -33,6 +33,7 @@ pub struct SolveConfig {
     pub verify_primal_tol: f64,
     pub scale_ratio_warn_threshold: f64,
     pub weight_ratio_warn_threshold: f64,
+    pub min_linear_cost_for_ratio: f64,
     pub min_diag_quad_warn_threshold: f64,
 }
 
@@ -58,6 +59,7 @@ impl Default for SolveConfig {
             verify_primal_tol: 1e-5,
             scale_ratio_warn_threshold: 1e5,
             weight_ratio_warn_threshold: 1e4,
+            min_linear_cost_for_ratio: 1e-3,
             min_diag_quad_warn_threshold: 1e-8,
         }
     }
@@ -116,6 +118,7 @@ impl SolveConfig {
         feed_f64(&mut h, self.verify_primal_tol);
         feed_f64(&mut h, self.scale_ratio_warn_threshold);
         feed_f64(&mut h, self.weight_ratio_warn_threshold);
+        feed_f64(&mut h, self.min_linear_cost_for_ratio);
         feed_f64(&mut h, self.min_diag_quad_warn_threshold);
 
         format!("{h:016x}")

@@ -55,6 +55,7 @@ pub struct SolverSection {
     pub verify_primal_tol: Option<f64>,
     pub scale_ratio_warn_threshold: Option<f64>,
     pub weight_ratio_warn_threshold: Option<f64>,
+    pub min_linear_cost_for_ratio: Option<f64>,
     pub min_diag_quad_warn_threshold: Option<f64>,
 }
 
@@ -233,6 +234,9 @@ fn build_solve_config(dto: &TomlProfile) -> SolveConfig {
     }
     if let Some(v) = dto.solver.weight_ratio_warn_threshold {
         cfg.weight_ratio_warn_threshold = v;
+    }
+    if let Some(v) = dto.solver.min_linear_cost_for_ratio {
+        cfg.min_linear_cost_for_ratio = v;
     }
     if let Some(v) = dto.solver.min_diag_quad_warn_threshold {
         cfg.min_diag_quad_warn_threshold = v;
