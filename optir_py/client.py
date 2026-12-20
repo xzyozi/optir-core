@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import json
+import os
 from pathlib import Path
 import sys
 from typing import Any
@@ -31,14 +32,34 @@ def _lib_filename() -> str:
 
 
 def find_library(repo_root: Path | None = None) -> Path:
-    """Locate the compiled optir_ffi shared library under target/{release,debug}."""
-    root = repo_root if repo_root is not None else Path(__file__).resolve().parent.parent
+    """Locate the compiled optir_ffi shared library.
+
+    Resolution order:
+      1. ``OPTIR_FFI_LIB`` environment variable (must exist when set).
+      2. Co-located inside the ``optir_py`` package directory.
+      3. ``target/{release,debug}/<lib>`` under ``repo_root`` (or repository root).
+    """
     filename = _lib_filename()
+    env_override = os.environ.get("OPTIR_FFI_LIB")
+    if env_override:
+        env_path = Path(env_override)
+        if not env_path.exists():
+            raise OptirFfiError(f"OPTIR_FFI_LIB points to missing file: {env_path}")
+        return env_path
+
+    pkg_candidate = Path(__file__).resolve().parent / filename
+    if pkg_candidate.exists():
+        return pkg_candidate
+
+    root = repo_root if repo_root is not None else Path(__file__).resolve().parent.parent
     for profile in ("release", "debug"):
         candidate = root / "target" / profile / filename
         if candidate.exists():
             return candidate
-    raise OptirFfiError(f"Could not find {filename} under {root / 'target'}; build with `cargo build -p optir-ffi`")
+    raise OptirFfiError(
+        f"Could not find {filename} (checked OPTIR_FFI_LIB, {pkg_candidate.parent}, and {root / 'target'}); "
+        "build with `cargo build --release -p optir-ffi`"
+    )
 
 
 def default_config_dict(**overrides: Any) -> dict[str, Any]:

@@ -79,8 +79,14 @@ jobs:
             echo "No Python files found outside hidden/excluded directories; skipping Mypy check."
           fi
 
+      - name: Build optir-ffi shared library
+        if: steps.check_pyproject.outputs.has_pyproject == 'true'
+        run: cargo build --release --locked -p optir-ffi
+
       - name: Run Pytest
         if: steps.check_pyproject.outputs.has_pyproject == 'true'
+        env:
+          OPTIR_REQUIRE_FFI: "1"
         run: |
           uv run --no-sync pytest || {
             exit_code=$?

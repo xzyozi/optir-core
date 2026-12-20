@@ -77,6 +77,7 @@ related_documents:
 | `TC-018` | `F-03`, `#19` | `core_tests::tiny_linear_signal_does_not_trigger_weight_ratio_noise` | 極小一次信号・弱非対角相関項で `LARGE_WEIGHT_RATIO` 誤警告を抑止し、通常の過大重み比は引き続き警告する |
 | `TC-019` | `#20` | `optir_ffi::tests::solve_buffer_round_trips_and_handles_null_safely` | C ABI `optir_solve_buffer` が RAM 上で正常往復し、null/空バッファを安全に拒否する |
 | `TC-020` | `#20`, `N-01` | `tests/test_optir_py.py`（2 ケース） | Python `OptirClient`（`ctypes`）が `liboptir_ffi` 経由で決定的に最適解・`INVALID_BOUNDS` 退避を返す |
+| `TC-021` | `QG-004` | `tests/test_optir_py.py::test_find_library_respects_env_override`＋`ci-python.yml` | `optir_py` をパッケージ直接インポートし、`OPTIR_FFI_LIB` 上書き・不在エラー拒否、および `OPTIR_REQUIRE_FFI=1` での実結合非スキップを検証 |
 
 ---
 
@@ -192,3 +193,4 @@ related_documents:
 | Rev.0.4 | 2026-12-20 | xzyozi | PR #17 Linux CI でのタイムアウト時孫プロセス stdout 保持修正（`45c152a`）および全 CI 合格を確認し `status: approved` へ昇格 |
 | Rev.0.5 | 2026-12-20 | xzyozi | `#18` 実データ多系列コーパス検証（400 断面、`tools/build_series_corpus.py`、`TC-017`）の結果を追記 |
 | Rev.0.6 | 2026-12-20 | xzyozi | `#19` 誤警告ノイズ抑止（`TC-018`）および `#20` `optir-ffi` / `optir_py` 実装・200 断面実測（`TC-019`, `TC-020`）を追記 |
+| Rev.0.7 | 2026-12-20 | xzyozi | `v0.0.2` 向け `optir_py` パッケージ化・`OPTIR_FFI_LIB` 解決規約・`ci-python.yml` 実結合強制（`TC-021`）を追記 |

@@ -30,7 +30,10 @@ mutation = [
 ]
 
 [tool.setuptools]
-packages = []
+packages = ["optir_py"]
+
+[tool.setuptools.package-data]
+optir_py = ["py.typed"]
 
 # ==========================================
 # Linter & Formatter (Ruff)
