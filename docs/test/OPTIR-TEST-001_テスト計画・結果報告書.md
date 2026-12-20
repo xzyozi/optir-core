@@ -5,7 +5,7 @@ document_number: "OPTIR-TEST-001"
 document_role: "evidence"
 ssot_scope: "test_evidence"
 status: "draft"
-version: "0.1"
+version: "0.2"
 created_at: "2026-12-20"
 updated_at: "2026-12-20"
 author: "xzyozi"
@@ -65,6 +65,8 @@ related_documents:
 | `TC-007` | `TR-007`, `AC-03` | `cli_integration::replay_solves_valid_samples_and_flags_abnormal_samples` | Step 1 全 8 断面を再実行し、正常系 6 件 `OPTIMAL`、異常系 2 件 `FALLBACK`＋警告を確認 |
 | `TC-008` | `TR-008`, `AC-04` | `cli_integration::ab_detects_regressions_when_candidate_degrades_weights` | 意図的悪化設定で `regressions` が空でないことを機械的に検知する |
 | `TC-009` | `N-06`, `A-01` | `tests/test_step1_ir_samples.py`（6 ケース）＋ `tests/test_sample.py`（1 ケース） | ドメイン固有キー非混入、参照整合性、スケール比、異常条件設定を検査 |
+| `TC-010` | `TR-006`, `N-02`, `AC-06` | `core_tests::budget_ms_zero_triggers_timeout_fallback` | 非決定モードで `budget_ms=0` 指定時に `Fallback`（`ReasonCode::Timeout`）を返す |
+| `TC-011` | `TR-005`, `F-04` | `core_tests::lexicographic_slack_locks_with_default_tol_for_linear_and_quad_stage1` | 非ゼロ最適スラック（`0.5`）を持つ Stage 1 で線形・二次とも既定 `ε_lex` にて安定収束することを確認 |
 
 ---
 
@@ -76,7 +78,7 @@ related_documents:
 | :--- | :--- | :---: | :--- |
 | `QG-001` | `cargo fmt --all --check` | 合格 | 差分 0 件 |
 | `QG-002` | `cargo clippy --workspace --all-targets --locked -- -D warnings` | 合格 | 警告 0 件 |
-| `QG-003` | `cargo test --workspace --locked` | 合格 | 8 passed / 0 failed（`optir-core` 6 件、`optir-cli` 2 件） |
+| `QG-003` | `cargo test --workspace --locked` | 合格 | 10 passed / 0 failed（`optir-core` 8 件、`optir-cli` 2 件） |
 | `QG-004` | `uv run --no-sync ruff` / `mypy` / `pytest -v` | 合格 | 静的解析・型検査 0 件、`pytest` 7 passed / 0 failed |
 | `QG-005` | `python3 .github/scripts/validate_docs.py docs README.md` | 合格 | 検証 36 件 / エラー 0 件（新規・更新文書での警告 0 件） |
 
@@ -87,12 +89,76 @@ related_documents:
 
 ---
 
-## 5. 未検証事項・後続計画
+## 5. Step 2 実証検証実験の結果（`step2_validation.rs` / 2026-12-20）
 
-- Step 3（外部アダプタの `Verifier` / `Fallback` 結合、オンメモリ IPC 隔離実行、`budget_ms` 実壁時計打ち切り注入テスト）は別ブランチで実施し、本報告書へ追記する。
+実行コマンド：`cargo run --release -p optir-core --example step2_validation`（Issues `#8`〜`#11` の未確定仮説を定量検証）。
 
-## 6. 改訂履歴 (Change Log)
+### 5.1 実験1：`active_constraints` 閾値スイープ（`#8`）
+
+| ケース | 非活性制約の双対 | 冗長・接触制約の双対 | `1e-10`〜`1e-4` での分類結果 |
+| :--- | ---: | ---: | :--- |
+| 1A: 縮退主頂点（内点法の解析中心で双対分配） | `-2.42e-11` | `0.25019` | すべてで `binding_lower`, `redundant_touch`, `soft_violated` を抽出 |
+| 1B: 理論双対ゼロの接点制約（二次目的の内点最小） | `-4.38e-11` | `4.46e-5` | すべてで `binding_lower`, `redundant_touch` を抽出 |
+
+- **知見**: 非活性制約（`~1e-11`）は既定値 `active_primal_tol = active_dual_tol = 1e-6` で確実に除外できる。一方、内点法（Clarabel）は縮退頂点では双対最適面の解析中心を返し、理論ゼロの二次接点でも停止基準 `tol_gap_abs = 1e-8` に対し `O(sqrt(tol_gap)) ≈ 4.46e-5` の双対残渣を残すため、限界感度の厳密判定にはフラグだけでなく `constraint_duals` の数値確認が必要である。
+
+### 5.2 実験2：辞書式 `ε_lex`・`slack_quad_weight`・非対角二次項スイープ（`#9`）
+
+非ゼロ最適スラック（`slack_u = 0.5`）を強制する 2 段階問題で測定した。
+
+| ケース | `stage_abs_tol` / `stage_rel_tol` | `status` (`reason`) | Stage 1 目的値（事後再評価） | `slack_u` | 反復回数 | 警告 |
+| :--- | ---: | :--- | ---: | ---: | ---: | :--- |
+| A: 二次スラック（`100.0`, SOC 厳密拘束） | `0` / `0`〜`1e-8` / `1e-8` | `Optimal` | `30.000000` | `0.500000` | 20 | なし |
+| A: 二次スラック（`100.0`, SOC 厳密拘束） | `1e-6` / `1e-5`（既定） | `Optimal` | `30.000000` | `0.500003` | 21 | なし |
+| A: 二次スラック（`100.0`, SOC 厳密拘束） | `1e-4` / `1e-4` | `Optimal` | `30.000000` | `0.500027` | 21 | なし |
+| B: 線形スラックのみ（`0.0`, 線形拘束） | `0` / `0`〜`1e-8` / `1e-8` | `Fallback` (`MaxIter`) | — | — | 206 | なし |
+| B: 線形スラックのみ（`0.0`, 線形拘束） | `1e-6` / `1e-5`（既定） | `Optimal` | `5.000000` | `0.500005` | 13 | なし |
+| B: 線形スラックのみ（`0.0`, 線形拘束） | `1e-4` / `1e-4` | `Optimal` | `5.000000` | `0.500050` | 13 | なし |
+| C: 非対角 QP Stage 1（接平面線形化） | `0` / `0`〜`1e-4` / `1e-4` | `Optimal` | `-0.333333`（→ `0.292395`） | — | — | `STAGE_OFFDIAG_LINEARIZED` |
+
+- **知見**: 線形 Stage 1 では `ε_lex <= 1e-8` で全件 `MaxIter` 退避となる一方、既定値 `stage_abs_tol = 1e-6`, `stage_rel_tol = 1e-5` は二次・線形双方で安定収束した。また、非対角 QP を Stage 1 に置くケースで最適点が実行可能領域内部（勾配ゼロ）にあると、接平面線形化では Stage 1 最適点を保持できず目的値が `-0.333333` から `+0.292395` へドリフトすること（ただし `STAGE_OFFDIAG_LINEARIZED` 警告が必ず発出されること）を実測確認した。非対角二次 Stage 1 の厳密保持には今後の Cholesky/PSD SOC エピグラフ対応が必要である。
+
+### 5.3 実験3：数値条件数・スケーリングスイープ（`#10`）
+
+- **3A（制約係数レンジ `1e0`〜`1e12`）・3B（重み倍率 `1e0`〜`1e10`）**: 対角スケーリング可能な 2 変数 QP では Clarabel の自動平衡化が効き全範囲で `Optimal`・`primal_res = 0.00e0` を維持。`LARGE_COEFF_RANGE`（`> 1e5`）および `LARGE_WEIGHT_RATIO`（`> 1e4`）は設計衛生警告として期待通り発出された。
+- **3D（極小対角二次項 `1e-2`〜`1e-12`）**: `1e-6` 以上で `LARGE_WEIGHT_RATIO`、`1e-10` 以下で `TINY_QUAD_DIAG` が期待通り発出された。
+- **3C（近共線制約 `a2 = [1, 1 + delta]`、真の解 `(u0, u1) = (0.5, 0.5)`）**:
+
+| `delta` | `status` | `primal_res` | `u0` | `u1` |
+| ---: | :--- | ---: | ---: | ---: |
+| `1e-2`〜`1e-4` | `Optimal` | `2.22e-16` | `0.5000` | `0.5000` |
+| `1e-6` | `Optimal` | `1.47e-13` | `0.5000` | `0.5000` |
+| `1e-8` | `Optimal` | `2.23e-9` | `0.7130` | `0.2870` |
+| `1e-10` | `Optimal` | `5.10e-13` | `0.5052` | `0.4948` |
+| `1e-12` | `Optimal` | `0.00e0` | `0.5000` | `0.5000` |
+
+- **知見**: 係数比 `max/min` が `1.01` 程度の近共線行列では、事前スケーリング比警告も残差検算（`2.23e-9`）も通過したまま解が最大 42% ずれる（`delta = 1e-8`）。行列条件数・ランク診断は将来の `F-03` 拡張候補とする。
+
+### 5.4 実験4：規模別レイテンシ・決定性・`budget_ms` 打ち切り（`#11`）
+
+帯状疎 QP に対する各 20 試行（計 120 試行、release ビルド、`deterministic_mode = true`）。
+
+| `n_vars` | `n_cons` | 成功 | `p50_ms` | `p95_ms` | `p99_ms` | 平均反復 | 最大残差 | ビット完全一致 |
+| ---: | ---: | :---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| 10 | 3 | 20/20 | 0.101 | 0.127 | 0.142 | 8.1 | `0.00e0` | YES |
+| 50 | 11 | 20/20 | 0.380 | 0.430 | 0.461 | 8.2 | `0.00e0` | YES |
+| 100 | 21 | 20/20 | 0.657 | 0.721 | 0.747 | 8.2 | `0.00e0` | YES |
+| 200 | 41 | 20/20 | 1.115 | 1.240 | 1.264 | 8.2 | `0.00e0` | YES |
+| 500 | 101 | 20/20 | 2.661 | 2.897 | 2.901 | 8.2 | `0.00e0` | YES |
+| 1000 | 201 | 20/20 | 5.202 | 5.585 | 5.681 | 8.3 | `0.00e0` | YES |
+
+- 全規模で反復回数ほぼ一定（`8.1`〜`8.3` 回）・計算時間は変数数に対し概ね線形に推移し、`n = 1000` でも既定 `budget_ms = 50` に対し約 9 倍の余裕がある。
+- `deterministic_mode = false`, `budget_ms = 0` では `status = Fallback`, `reason_code = Timeout` へ決定的に退避した。
+
+---
+
+## 6. 未検証事項・後続計画
+
+- Step 3（外部アダプタの `Verifier` / `Fallback` 結合、オンメモリ IPC 隔離実行、`VERIFY_NG` 注入テスト、および必要に応じた非対角 QP Stage 1 の厳密 SOC 化・近共線行列診断の検討）は別ブランチで実施し、本報告書へ追記する。
+
+## 7. 改訂履歴 (Change Log)
 
 | 版数 | 改訂日 | 変更者 | 変更内容・変更理由 (Why) |
 | :--- | :--- | :--- | :--- |
 | Rev.0.1 | 2026-12-20 | xzyozi | 初版作成（Step 1-2 のテスト計画および 2026-12-20 実行証跡を記録） |
+| Rev.0.2 | 2026-12-20 | xzyozi | Step 2 実証検証実験（実験1〜4、`#8`〜`#11`）の実測結果および回帰テスト `TC-010` / `TC-011` を追記 |
