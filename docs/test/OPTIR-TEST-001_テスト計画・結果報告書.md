@@ -5,7 +5,7 @@ document_number: "OPTIR-TEST-001"
 document_role: "evidence"
 ssot_scope: "test_evidence"
 status: "approved"
-version: "0.3"
+version: "0.4"
 created_at: "2026-12-20"
 updated_at: "2026-12-20"
 author: "xzyozi"
@@ -73,6 +73,7 @@ related_documents:
 | `TC-014` | `A-02`, `N-02` | `runtime_integration::isolated_process_survives_worker_crash` | 異常終了ワーカー（exit 42）に対し親プロセスが安全に `Fallback (Numerical)` を返す |
 | `TC-015` | `N-03`, `AC-06` | `runtime_integration::verifier_ng_cannot_bypass_and_triggers_deterministic_fallback` | ソルバが `Optimal` でも `Verifier` 強制 NG でバイパス不能とし `VerifyNg`＋`x_ref` 保持・監査ログを返す |
 | `TC-016` | `AC-02`, `N-04`, `S-01` | `runtime_integration::two_generic_adapters_pass_with_zero_core_diff` | `optir-core` 無変更のまま汎用 2 パターン（配分 QP・弱非線形逐次再線形化制御）の往復・`Relinearize`・監査ログを確認 |
+| `TC-017` | `A-01`, `F-02`, `F-07` | `tests/test_build_series_corpus.py::test_build_snapshots_is_domain_agnostic_and_well_scaled` | 汎用時系列 CSV 変換ツールがドメイン固有キー非混入・無次元化・因果ウィンドウを守って `OptimizationSnapshot` を生成する |
 
 ---
 
@@ -158,10 +159,22 @@ related_documents:
 
 ---
 
-## 6. Step 3 検証完了および後続計画
+## 6. Step 3 検証完了および実データコーパス検証（`#18` / 2026-12-20）
 
 - Step 3（`crates/optir-runtime`: 第2層 `OutcomeVerifier` バイパス禁止 `N-03`、監査ログ `N-04`、オンメモリパイプ IPC 隔離 `A-02`、タイムアウト／クラッシュ／`VERIFY_NG` 注入テスト `AC-06`、および `optir-core` 無変更での汎用 2 パターン検証 `AC-02`）の全 5 件が合格した。
-- 今後の候補: 実ドメインアダプタ接続、必要に応じた Python / C ABI バインディング、非対角 QP Stage 1 の厳密 Cholesky/PSD SOC 化、および近共線行列の条件数診断拡張。
+- **実データ多系列コーパス検証（`#18`）**: `tools/build_series_corpus.py` により、3 系列の実時系列 CSV（因果 96 ステップ窓・無次元相関行列・期間分離）から Tuning 200 断面・Holdout 200 断面（計 400 断面）を生成し、外部 TOML プロファイル 2 種で `optir-cli ab`（release ビルド、`deterministic_mode = true`）および全 200 断面 `replay` を実行した（生データ・コーパスはリポジトリ外スクラッチ領域で実施）。
+
+| 区分 | 断面数 | 退避率（基準 / 変更） | 基準 `p95` / `p99` | 変更 `p95` / `p99` | 退縮検出件数 | 内訳（`CHATTER` / `SLACK`） |
+| :--- | ---: | :---: | ---: | ---: | ---: | :--- |
+| Tuning 期間（2023） | 200 | `0.000` / `0.000` | `0.052 ms` / `0.058 ms` | `0.046 ms` / `0.053 ms` | 182 / 200 | `180` / `5` |
+| Holdout 期間（2024） | 200 | `0.000` / `0.000` | `0.041 ms` / `0.047 ms` | `0.037 ms` / `0.041 ms` | 188 / 200 | `186` / `6` |
+
+- **決定性・ハッシュ**: Holdout 全 200 断面の 2 回実行で時刻項目を除く全結果が完全一致（`True`、`baseline_profile_hash = a811417dbefcb32d`, `candidate_profile_hash = 11bbf96fe371429f`）。
+- **診断・活性制約（Holdout 200 断面 `replay`）**:
+  - `max_primal_residual = 0.000e+00`、`max_coeff_scale_ratio = 5.793`
+  - `active_constraints`: `net_balance` が `146 / 200` 断面（`LOWER: 54`, `UPPER: 92`）、`vol_weighted_soft_band` が `8 / 200` 断面（`LOWER: 7`, `UPPER: 1`）で活性
+  - `warnings`: `LARGE_WEIGHT_RATIO` が `5 / 200` 断面で発出（`max_weight_scale_ratio = 74793.197`）。信号係数がゼロ近傍の静穏断面でも既定スラック重みとの比で警告が出るため、`#19` の診断閾値レビュー対象として記録する。
+- 今後の候補: `#19`（エッジケース対応方針合意）および `#20`（外部利用環境向け Python / C ABI バインディング設計）。
 
 ## 7. 改訂履歴 (Change Log)
 
@@ -171,3 +184,4 @@ related_documents:
 | Rev.0.2 | 2026-12-20 | xzyozi | Step 2 実証検証実験（実験1〜4、`#8`〜`#11`）の実測結果および回帰テスト `TC-010` / `TC-011` を追記 |
 | Rev.0.3 | 2026-12-20 | xzyozi | Step 3（`optir-runtime`、`TC-012`〜`TC-016`、`AC-02` ゼロ差分検証）の実行結果を追記 |
 | Rev.0.4 | 2026-12-20 | xzyozi | PR #17 Linux CI でのタイムアウト時孫プロセス stdout 保持修正（`45c152a`）および全 CI 合格を確認し `status: approved` へ昇格 |
+| Rev.0.5 | 2026-12-20 | xzyozi | `#18` 実データ多系列コーパス検証（400 断面、`tools/build_series_corpus.py`、`TC-017`）の結果を追記 |
