@@ -4,7 +4,7 @@ document_type: "requirement_specification"
 document_number: "OPTIR-REQ-001"
 document_role: "requirement"
 ssot_scope: "requirements"
-status: "draft"
+status: "approved"
 version: "0.1"
 created_at: "2026-12-19"
 updated_at: "2026-12-20"
@@ -26,7 +26,7 @@ related_documents:
 
 # 汎用制約最適化コア（MVP v0.1）要件定義書
 
-> **ステータス**: `draft`（壁打ち進行中）
+> **ステータス**: `approved`（MVP v0.1 Step 1-3 実装・検証完了）
 > **関連マイルストーン / 親Issue**: GitHub Milestone `#6 汎用制約最適化コア MVP v0.1 要件定義・壁打ち` / Issue `#6`
 
 ## 0. 目的と設計方針
@@ -151,7 +151,7 @@ MVP v0.1 の完了判定は、機能数ではなく次の基準で判断する�
 
 ## 7. 壁打ち・検証確定事項（マイルストーン管理）
 
-本要件定義書は `draft` であり、設計書（BD / DD / DS / IF / ADR）へ進む前に GitHub Milestone `#6 汎用制約最適化コア MVP v0.1 要件定義・壁打ち` 配下の Issue で方針整理（`#7`）および Step 1〜2 の検証を通じた確定（`#8`〜`#11`）を行う。
+本要件定義書は MVP v0.1（Step 1〜3）の実装・検証完了に伴い承認済み（`approved`）とし、以降の検証・技術課題は Milestone `#2` 配下の Issues `#18`〜`#20` で管理する。
 
 | 論点テーマ | Issue | 対象要件 | 主な検討・検証内容 |
 | :--- | :--- | :--- | :--- |
@@ -172,3 +172,4 @@ MVP v0.1 の完了判定は、機能数ではなく次の基準で判断する�
 | Rev.0.3 | 2026-12-20 | xzyozi | `#11` 合意（Step 2 以降のソルバ・コア実装言語として Rust を採用）を反映 |
 | Rev.0.4 | 2026-12-20 | xzyozi | Step 1–2 設計文書群（BD/DD/DS/ENV/TEST）および ADR-002/003 への関連リンクを追記 |
 | Rev.0.5 | 2026-12-20 | xzyozi | `F-01` に外部 TOML ファイル管理方針（汎用項目限定・非常数管理・外部層読込）を反映 |
+| Rev.0.6 | 2026-12-20 | xzyozi | MVP v0.1 Step 1–3（PR #13〜#17）完了・CI 合格に伴い `status: approved` へ昇格 |

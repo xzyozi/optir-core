@@ -4,7 +4,7 @@ document_type: "basic_design"
 document_number: "OPTIR-BD-001"
 document_role: "normative"
 ssot_scope: "system_architecture"
-status: "draft"
+status: "approved"
 version: "0.3"
 created_at: "2026-12-20"
 updated_at: "2026-12-20"
@@ -131,3 +131,4 @@ flowchart LR
 | Rev.0.1 | 2026-12-20 | xzyozi | 初版作成（Step 1-2 の Rust 実装および ADR-002/003 に基づく全体構造・境界を定義） |
 | Rev.0.2 | 2026-12-20 | xzyozi | 汎用制約・調整項目の外部 TOML 管理境界（外部層責務・非常数管理方針）を追記 |
 | Rev.0.3 | 2026-12-20 | xzyozi | Step 3 `optir-runtime`（第2層 `Verifier`・オンメモリパイプ隔離・汎用 2 パターン検証）をコンポーネント表へ反映 |
+| Rev.0.4 | 2026-12-20 | xzyozi | MVP v0.1 Step 1–3（PR #13〜#17）完了・CI 合格に伴い `status: approved` へ昇格 |
