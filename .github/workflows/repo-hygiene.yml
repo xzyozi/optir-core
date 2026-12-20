@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Docker イメージの取得で停止することがあったため、公式のダウンロードスクリプトで
       # バイナリを取得する。スクリプトのタグとバイナリのバージョンは同じ値に固定する。
@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # インデックス側(i/)が CRLF のテキストファイルを検出する。
       - name: Detect CRLF in tracked files
