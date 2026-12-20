@@ -35,8 +35,8 @@
   "constraints": [
     {
       "id": "hard_obs_contradiction",
-      "lower": 0.25,
-      "upper": 0.30,
+      "lower": 600.0,
+      "upper": 700.0,
       "entries": [
         {"var_id": "ctrl_primary_delta", "value": 10000.0},
         {"var_id": "ctrl_secondary_delta", "value": 1e-8}
