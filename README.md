@@ -3,9 +3,9 @@
 単一断面・連続 LP/QP に特化した汎用制約最適化コア（MVP v0.1）です。
 複数領域間で制約・重み・フォールバック方針を**コア無改修かつ再現可能に調整できる基盤**（Tunability / Replayability / Debuggability）を Rust で実装しています。
 
-## 現在のステータス（Step 1–2 実装・検証済み）
+## 現在のステータス（MVP v0.1 Step 1–3・Python/C ABI 境界実装済み）
 
-- **コア & ソルバ実装**: Rust ワークスペース（`crates/optir-core`、`clarabel` バックエンド、完全インメモリ境界）および外部リプレイ / A-B 比較 CLI（`crates/optir-cli`）を実装済み。
+- **コア & 境界実装**: Rust ワークスペース（`optir-core` / `optir-cli` / `optir-runtime` / `optir-ffi`）およびゼロ依存 Python `ctypes` ラッパー（`optir_py`）を実装済み。外部 TOML プロファイル（汎用項目限定・非常数管理）で調整可能。
 - **検証サンプル**: `samples/step1/` 配下に性質の異なる 2 種類の問題構造 × 各 4 断面の汎用サンプルを整備済み。
 - **正本ドキュメント**:
   - 要件定義書: [OPTIR-REQ-001 要件定義書](docs/features/OPTIR-REQ-001_汎用制約最適化コアMVP要件定義書.md)
@@ -20,8 +20,11 @@
 ## リポジトリ構成
 
 - `Cargo.toml` / `crates/optir-core/`: 完全インメモリの最適化コア（診断、`W/U/L` スラック展開、辞書式多段階求解、自己検算）
-- `crates/optir-cli/`: 外部 JSON コーデック、単体 `replay` CLI、バッチ `ab` 退縮比較 CLI
-- `samples/step1/`: Step 1 検証用の汎用 IR サンプル断面群（`allocation_qp` / `sequential_ctrl`）
+- `crates/optir-cli/`: 外部 JSON コーデック、TOML プロファイル読込、単体 `replay` CLI、バッチ `ab` 退縮比較 CLI
+- `crates/optir-runtime/`: 第2層 `Verifier` 強制境界、監査ログ、オンメモリパイプ隔離実行、汎用 2 パターン検証アダプタ
+- `crates/optir-ffi/` / `optir_py/`: 同一プロセス・インメモリ C ABI（`optir_ffi.h`）およびゼロ依存 Python `ctypes` ラッパー
+- `tools/`: 任意の時刻付き CSV 系列群を汎用 `OptimizationSnapshot` コーパスへ変換する検証ツール
+- `samples/step1/`: Step 1 検証用の汎用 IR サンプル断面群（`allocation_qp` / `sequential_ctrl` / `example_profile.toml`）
 - `pyproject.toml` / `tests/`: Python 契約テスト（`pytest`）および品質設定（Ruff / Mypy）
 - `docs/`: 要求、設計、ADR、環境仕様、手順、検証結果などのドキュメント（[`docs/README.md`](docs/README.md) 準拠）
 - `.github/`: CI 契約（`.github/ci.sh`）、ワークフロー定義、検証スクリプト
@@ -32,9 +35,10 @@
 # Rust CI 契約（書式 / Clippy / 単体・CLI結合テスト）
 bash .github/ci.sh
 
-# CLI 単体リプレイ / バッチ A-B 比較
-cargo run -p optir-cli -- replay samples/step1/sequential_ctrl/03_soft_violation.json
+# CLI 単体リプレイ / バッチ A-B 比較 / C ABI 共有ライブラリビルド
+cargo run -p optir-cli -- replay samples/step1/sequential_ctrl/03_soft_violation.json --config samples/step1/example_profile.toml
 cargo run -p optir-cli -- ab samples/step1
+cargo build --release -p optir-ffi
 
 # Python 品質・サンプル契約テスト
 uv run --no-sync ruff check . && uv run --no-sync ruff format --check . && uv run --no-sync mypy . && uv run --no-sync pytest -v

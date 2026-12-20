@@ -4,6 +4,7 @@ members = [
     "crates/optir-core",
     "crates/optir-cli",
     "crates/optir-runtime",
+    "crates/optir-ffi",
 ]
 
 [workspace.package]

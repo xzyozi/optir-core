@@ -68,6 +68,10 @@ pub fn diagnose_snapshot(
         ("tol_gap_abs", config.tol_gap_abs),
         ("tol_gap_rel", config.tol_gap_rel),
         ("tol_feas", config.tol_feas),
+        (
+            "min_linear_cost_for_ratio",
+            config.min_linear_cost_for_ratio,
+        ),
     ] {
         if !val.is_finite() || val < 0.0 {
             return Err(DiagnosticFailure {
@@ -144,7 +148,9 @@ pub fn diagnose_snapshot(
 
         let cost_scale = config.group_weight(v.cost_group.as_deref(), 1.0);
         let eff_lin = (v.linear_cost * cost_scale).abs();
-        if eff_lin > 0.0 {
+        // Exclude near-zero linear signals from the extreme-weight-ratio warning so quiet regimes
+        // do not emit false alarms against normal slack weights (#19).
+        if eff_lin >= config.min_linear_cost_for_ratio && eff_lin > 0.0 {
             nonzero_weights.push(eff_lin);
         }
 
@@ -184,11 +190,11 @@ pub fn diagnose_snapshot(
         }
         let scale = config.group_weight(q.cost_group.as_deref(), 1.0);
         let eff = (q.value * scale).abs();
-        if eff > 0.0 {
+        if eff > 0.0 && q.var_i == q.var_j {
+            // Only diagonal quadratic weights participate in the weight-ratio check:
+            // near-zero off-diagonal correlations denote near-independence, not poor scaling (#19).
             nonzero_weights.push(eff);
-            if q.var_i == q.var_j {
-                diag_quads.push(eff);
-            }
+            diag_quads.push(eff);
         }
     }
 

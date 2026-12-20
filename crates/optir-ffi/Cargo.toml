@@ -1,0 +1,23 @@
+[package]
+name = "optir-ffi"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Minimal C ABI cdylib wrapper for in-process memory calls into optir-core (Python ctypes / C / C++ hosts)"
+
+[lib]
+name = "optir_ffi"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+optir-core = { path = "../optir-core" }
+optir-runtime = { path = "../optir-runtime" }
+serde_json = "1"
+
+# Explicit opt-out from workspace unsafe_code="forbid" strictly for the extern "C" FFI boundary.
+[lints.rust]
+unsafe_code = "allow"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

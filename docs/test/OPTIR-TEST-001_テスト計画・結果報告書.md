@@ -74,6 +74,9 @@ related_documents:
 | `TC-015` | `N-03`, `AC-06` | `runtime_integration::verifier_ng_cannot_bypass_and_triggers_deterministic_fallback` | ソルバが `Optimal` でも `Verifier` 強制 NG でバイパス不能とし `VerifyNg`＋`x_ref` 保持・監査ログを返す |
 | `TC-016` | `AC-02`, `N-04`, `S-01` | `runtime_integration::two_generic_adapters_pass_with_zero_core_diff` | `optir-core` 無変更のまま汎用 2 パターン（配分 QP・弱非線形逐次再線形化制御）の往復・`Relinearize`・監査ログを確認 |
 | `TC-017` | `A-01`, `F-02`, `F-07` | `tests/test_build_series_corpus.py::test_build_snapshots_is_domain_agnostic_and_well_scaled` | 汎用時系列 CSV 変換ツールがドメイン固有キー非混入・無次元化・因果ウィンドウを守って `OptimizationSnapshot` を生成する |
+| `TC-018` | `F-03`, `#19` | `core_tests::tiny_linear_signal_does_not_trigger_weight_ratio_noise` | 極小一次信号・弱非対角相関項で `LARGE_WEIGHT_RATIO` 誤警告を抑止し、通常の過大重み比は引き続き警告する |
+| `TC-019` | `#20` | `optir_ffi::tests::solve_buffer_round_trips_and_handles_null_safely` | C ABI `optir_solve_buffer` が RAM 上で正常往復し、null/空バッファを安全に拒否する |
+| `TC-020` | `#20`, `N-01` | `tests/test_optir_py.py`（2 ケース） | Python `OptirClient`（`ctypes`）が `liboptir_ffi` 経由で決定的に最適解・`INVALID_BOUNDS` 退避を返す |
 
 ---
 
@@ -85,7 +88,7 @@ related_documents:
 | :--- | :--- | :---: | :--- |
 | `QG-001` | `cargo fmt --all --check` | 合格 | 差分 0 件 |
 | `QG-002` | `cargo clippy --workspace --all-targets --locked -- -D warnings` | 合格 | 警告 0 件 |
-| `QG-003` | `cargo test --workspace --locked` | 合格 | 18 passed / 0 failed（`optir-core` 8 件、`optir-cli` 5 件、`optir-runtime` 5 件） |
+| `QG-003` | `cargo test --workspace --locked` | 合格 | 20 passed / 0 failed（`optir-core` 9 件、`optir-cli` 5 件、`optir-runtime` 5 件、`optir-ffi` 1 件） |
 | `QG-004` | `uv run --no-sync ruff` / `mypy` / `pytest -v` | 合格 | 静的解析・型検査 0 件、`pytest` 7 passed / 0 failed |
 | `QG-005` | `python3 .github/scripts/validate_docs.py docs README.md` | 合格 | 検証 36 件 / エラー 0 件（新規・更新文書での警告 0 件） |
 
@@ -173,8 +176,11 @@ related_documents:
 - **診断・活性制約（Holdout 200 断面 `replay`）**:
   - `max_primal_residual = 0.000e+00`、`max_coeff_scale_ratio = 5.793`
   - `active_constraints`: `net_balance` が `146 / 200` 断面（`LOWER: 54`, `UPPER: 92`）、`vol_weighted_soft_band` が `8 / 200` 断面（`LOWER: 7`, `UPPER: 1`）で活性
-  - `warnings`: `LARGE_WEIGHT_RATIO` が `5 / 200` 断面で発出（`max_weight_scale_ratio = 74793.197`）。信号係数がゼロ近傍の静穏断面でも既定スラック重みとの比で警告が出るため、`#19` の診断閾値レビュー対象として記録する。
-- 今後の候補: `#19`（エッジケース対応方針合意）および `#20`（外部利用環境向け Python / C ABI バインディング設計）。
+  - `warnings`（修正前）: `LARGE_WEIGHT_RATIO` が `5 / 200` 断面で発出（内訳: 非対角弱相関 `4` 件、極小一次信号 `1` 件）
+- **`#19` 修正・`#20` Python FFI 実測検証（Holdout 200 断面、`OptirClient` / release `liboptir_ffi.dylib`）**:
+  - `200 / 200 OPTIMAL`、`LARGE_WEIGHT_RATIO` 警告は `5 / 200` → **`1 / 200`**（非対角弱相関の誤警告 4 件を解消、残 1 件は `linear_cost = 4.41e-3` 対 `slack = 50.0` の実比 `11349.7`）。
+  - Python 側エンドツーエンド呼び出しレイテンシ（JSON マーシャリング＋Rust 求解＋解放込み）: 1 回目 `p50 = 0.065 ms` / `p95 = 0.075 ms` / `p99 = 0.152 ms`、再計測 `p50 = 0.097 ms` / `p95 = 0.144 ms` / `p99 = 0.259 ms`。
+- **`#19` エッジケース最終方針**: 非対角 QP Stage 1 は現行 `STAGE_OFFDIAG_LINEARIZED` 警告を許容、近共線行列は比診断の制限事項として文書明記（必要時は外側 `Verifier` 検査）、内点法双対残渣は `constraint_duals` 数値確認を推奨。
 
 ## 7. 改訂履歴 (Change Log)
 
@@ -185,3 +191,4 @@ related_documents:
 | Rev.0.3 | 2026-12-20 | xzyozi | Step 3（`optir-runtime`、`TC-012`〜`TC-016`、`AC-02` ゼロ差分検証）の実行結果を追記 |
 | Rev.0.4 | 2026-12-20 | xzyozi | PR #17 Linux CI でのタイムアウト時孫プロセス stdout 保持修正（`45c152a`）および全 CI 合格を確認し `status: approved` へ昇格 |
 | Rev.0.5 | 2026-12-20 | xzyozi | `#18` 実データ多系列コーパス検証（400 断面、`tools/build_series_corpus.py`、`TC-017`）の結果を追記 |
+| Rev.0.6 | 2026-12-20 | xzyozi | `#19` 誤警告ノイズ抑止（`TC-018`）および `#20` `optir-ffi` / `optir_py` 実装・200 断面実測（`TC-019`, `TC-020`）を追記 |
