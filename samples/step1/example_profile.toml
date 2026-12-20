@@ -1,0 +1,33 @@
+# Generic external constraint/tuning profile example (TOML).
+# Scope: generic tunable items only.
+# Do NOT store physical, mathematical, or domain-specific fixed constants here.
+
+schema_version = "0.1"
+
+[weights]
+default_change_penalty = 0.5
+default_slack_weight = 100.0
+slack_quad_weight = 100.0
+
+[group_weights]
+chatter_guard = 1.0
+
+[ramp_limits]
+# Example symmetric ramp limit |x - x_ref| <= limit
+# ctrl_primary_delta = 0.05
+
+[solver]
+budget_ms = 50
+deterministic_mode = true
+max_iters = 200
+stage_abs_tol = 1e-6
+stage_rel_tol = 1e-5
+
+# Generic constraint overrides keyed by constraint ID.
+# IDs absent in a given snapshot are ignored during batch A/B runs.
+[constraints.obs_band_soft_0]
+enabled = true
+is_soft = true
+upper = -0.08
+slack_group_upper = "obs_upper_slack"
+slack_group_lower = "obs_lower_slack"

@@ -1,0 +1,79 @@
+{
+  "schema_version": "0.1",
+  "snapshot_id": "alloc_01_nominal",
+  "problem_class": "qp",
+  "metadata": {
+    "structure_pattern": "allocation_qp",
+    "scenario_kind": "nominal",
+    "description": "余裕のある連続リスク配分。期待効用最大化とリスク・取引回転抑制を同時に満たす正常断面。"
+  },
+  "variables": [
+    {
+      "id": "delta_u0",
+      "lower": -0.20,
+      "upper": 0.20,
+      "x_ref": 0.0,
+      "linear_cost": -0.08,
+      "cost_group": "return_linear",
+      "change_penalty_group": "turnover_quad",
+      "stage": 1
+    },
+    {
+      "id": "delta_u1",
+      "lower": -0.20,
+      "upper": 0.20,
+      "x_ref": 0.0,
+      "linear_cost": -0.05,
+      "cost_group": "return_linear",
+      "change_penalty_group": "turnover_quad",
+      "stage": 1
+    },
+    {
+      "id": "delta_u2",
+      "lower": -0.15,
+      "upper": 0.15,
+      "x_ref": 0.0,
+      "linear_cost": -0.03,
+      "cost_group": "return_linear",
+      "change_penalty_group": "turnover_quad",
+      "stage": 1
+    }
+  ],
+  "quad_terms": [
+    {"var_i": "delta_u0", "var_j": "delta_u0", "value": 0.40, "cost_group": "risk_cov", "stage": 1},
+    {"var_i": "delta_u1", "var_j": "delta_u1", "value": 0.30, "cost_group": "risk_cov", "stage": 1},
+    {"var_i": "delta_u2", "var_j": "delta_u2", "value": 0.20, "cost_group": "risk_cov", "stage": 1},
+    {"var_i": "delta_u0", "var_j": "delta_u1", "value": 0.08, "cost_group": "risk_cov", "stage": 1},
+    {"var_i": "delta_u1", "var_j": "delta_u2", "value": -0.04, "cost_group": "risk_cov", "stage": 1}
+  ],
+  "constraints": [
+    {
+      "id": "net_exposure_balance",
+      "lower": -0.05,
+      "upper": 0.05,
+      "entries": [
+        {"var_id": "delta_u0", "value": 1.0},
+        {"var_id": "delta_u1", "value": 1.0},
+        {"var_id": "delta_u2", "value": 1.0}
+      ],
+      "is_soft": false,
+      "slack_group_upper": null,
+      "slack_group_lower": null,
+      "stage": 1
+    },
+    {
+      "id": "gross_leverage_limit",
+      "lower": -0.60,
+      "upper": 0.60,
+      "entries": [
+        {"var_id": "delta_u0", "value": 1.0},
+        {"var_id": "delta_u1", "value": 0.8},
+        {"var_id": "delta_u2", "value": 0.6}
+      ],
+      "is_soft": false,
+      "slack_group_upper": null,
+      "slack_group_lower": null,
+      "stage": 1
+    }
+  ]
+}

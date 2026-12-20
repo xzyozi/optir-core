@@ -1,0 +1,64 @@
+{
+  "schema_version": "0.1",
+  "snapshot_id": "seqctrl_01_nominal",
+  "problem_class": "qp",
+  "metadata": {
+    "structure_pattern": "sequential_ctrl",
+    "scenario_kind": "nominal",
+    "description": "線形化済み感度行列の範囲内で、優先調整弁（stage 1）の微小変化のみで目標帯に収まる正常断面。"
+  },
+  "variables": [
+    {
+      "id": "ctrl_primary_delta",
+      "lower": -0.15,
+      "upper": 0.15,
+      "x_ref": 0.0,
+      "linear_cost": 0.02,
+      "cost_group": "primary_effort",
+      "change_penalty_group": "chatter_guard",
+      "stage": 1
+    },
+    {
+      "id": "ctrl_secondary_delta",
+      "lower": -0.20,
+      "upper": 0.0,
+      "x_ref": 0.0,
+      "linear_cost": 0.10,
+      "cost_group": "secondary_curtail",
+      "change_penalty_group": "chatter_guard",
+      "stage": 2
+    }
+  ],
+  "quad_terms": [
+    {"var_i": "ctrl_primary_delta", "var_j": "ctrl_primary_delta", "value": 0.10, "cost_group": "chatter_guard", "stage": 1},
+    {"var_i": "ctrl_secondary_delta", "var_j": "ctrl_secondary_delta", "value": 0.25, "cost_group": "chatter_guard", "stage": 2}
+  ],
+  "constraints": [
+    {
+      "id": "obs_band_0",
+      "lower": -0.04,
+      "upper": 0.04,
+      "entries": [
+        {"var_id": "ctrl_primary_delta", "value": 0.45},
+        {"var_id": "ctrl_secondary_delta", "value": 0.30}
+      ],
+      "is_soft": false,
+      "slack_group_upper": null,
+      "slack_group_lower": null,
+      "stage": 1
+    },
+    {
+      "id": "coupled_cap_poly_0",
+      "lower": -0.25,
+      "upper": 0.25,
+      "entries": [
+        {"var_id": "ctrl_primary_delta", "value": 0.707},
+        {"var_id": "ctrl_secondary_delta", "value": 0.707}
+      ],
+      "is_soft": false,
+      "slack_group_upper": null,
+      "slack_group_lower": null,
+      "stage": 1
+    }
+  ]
+}

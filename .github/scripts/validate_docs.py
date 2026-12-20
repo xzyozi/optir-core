@@ -60,6 +60,7 @@ DESIGN_SCOPES = {
 NUMBER_REQUIRED_TYPES = set(DESIGN_SCOPES) | {"environment_specification"}
 # docs/README.md の TYPE_CODE 表に登録済みの document_type
 KNOWN_TYPES = NUMBER_REQUIRED_TYPES | {
+    "requirement_specification",
     "operation_procedure",
     "test_plan_report",
     "architecture_decision_record",
