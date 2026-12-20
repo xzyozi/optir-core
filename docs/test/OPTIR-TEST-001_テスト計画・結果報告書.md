@@ -5,7 +5,7 @@ document_number: "OPTIR-TEST-001"
 document_role: "evidence"
 ssot_scope: "test_evidence"
 status: "draft"
-version: "0.2"
+version: "0.3"
 created_at: "2026-12-20"
 updated_at: "2026-12-20"
 author: "xzyozi"
@@ -29,7 +29,8 @@ related_documents:
 - **テスト対象**:
   - `samples/step1/`（`allocation_qp` / `sequential_ctrl` 各 4 断面）
   - `crates/optir-core`（インメモリ診断・求解・自己検算・メタデータ生成）
-  - `crates/optir-cli`（外部 JSON デコード、`replay`、`ab` 比較）
+  - `crates/optir-cli`（外部 JSON デコード、TOML プロファイル読込、`replay`、`ab` 比較）
+  - `crates/optir-runtime`（第2層 `Verifier`・`Fallback` 強制境界、オンメモリパイプ隔離 `A-02`、汎用 2 パターン検証アダプタ `AC-02`）
 - **対象外**: Step 3 で扱う外部アダプタ固有 `Verifier`（非線形物理検算等）結合および隔離プロセス IPC 境界。
 - **関連文書**: [OPTIR-REQ-001](../features/OPTIR-REQ-001_汎用制約最適化コアMVP要件定義書.md)、[OPTIR-DD-001](../design/OPTIR-DD-001_最適化コア詳細設計書.md)、[OPTIR-ENV-001](../setup/OPTIR-ENV-001_環境・開発基盤仕様書.md)
 
@@ -67,6 +68,11 @@ related_documents:
 | `TC-009` | `N-06`, `A-01` | `tests/test_step1_ir_samples.py`（6 ケース）＋ `tests/test_sample.py`（1 ケース） | ドメイン固有キー非混入、参照整合性、スケール比、異常条件設定を検査 |
 | `TC-010` | `TR-006`, `N-02`, `AC-06` | `core_tests::budget_ms_zero_triggers_timeout_fallback` | 非決定モードで `budget_ms=0` 指定時に `Fallback`（`ReasonCode::Timeout`）を返す |
 | `TC-011` | `TR-005`, `F-04` | `core_tests::lexicographic_slack_locks_with_default_tol_for_linear_and_quad_stage1` | 非ゼロ最適スラック（`0.5`）を持つ Stage 1 で線形・二次とも既定 `ε_lex` にて安定収束することを確認 |
+| `TC-012` | `A-02` | `runtime_integration::in_process_and_isolated_process_produce_equivalent_outcomes` | 同一プロセス実行とオンメモリパイプ隔離実行で解・反復・`config_hash` が一致（誤差 `< 1e-12`） |
+| `TC-013` | `A-02`, `N-02`, `AC-06` | `runtime_integration::isolated_process_enforces_wall_clock_timeout_without_crashing_parent` | 応答停止ワーカーを壁時計上限で強制停止し、親プロセスへ波及せず `Fallback (Timeout)` を返す |
+| `TC-014` | `A-02`, `N-02` | `runtime_integration::isolated_process_survives_worker_crash` | 異常終了ワーカー（exit 42）に対し親プロセスが安全に `Fallback (Numerical)` を返す |
+| `TC-015` | `N-03`, `AC-06` | `runtime_integration::verifier_ng_cannot_bypass_and_triggers_deterministic_fallback` | ソルバが `Optimal` でも `Verifier` 強制 NG でバイパス不能とし `VerifyNg`＋`x_ref` 保持・監査ログを返す |
+| `TC-016` | `AC-02`, `N-04`, `S-01` | `runtime_integration::two_generic_adapters_pass_with_zero_core_diff` | `optir-core` 無変更のまま汎用 2 パターン（配分 QP・弱非線形逐次再線形化制御）の往復・`Relinearize`・監査ログを確認 |
 
 ---
 
@@ -78,7 +84,7 @@ related_documents:
 | :--- | :--- | :---: | :--- |
 | `QG-001` | `cargo fmt --all --check` | 合格 | 差分 0 件 |
 | `QG-002` | `cargo clippy --workspace --all-targets --locked -- -D warnings` | 合格 | 警告 0 件 |
-| `QG-003` | `cargo test --workspace --locked` | 合格 | 10 passed / 0 failed（`optir-core` 8 件、`optir-cli` 2 件） |
+| `QG-003` | `cargo test --workspace --locked` | 合格 | 18 passed / 0 failed（`optir-core` 8 件、`optir-cli` 5 件、`optir-runtime` 5 件） |
 | `QG-004` | `uv run --no-sync ruff` / `mypy` / `pytest -v` | 合格 | 静的解析・型検査 0 件、`pytest` 7 passed / 0 failed |
 | `QG-005` | `python3 .github/scripts/validate_docs.py docs README.md` | 合格 | 検証 36 件 / エラー 0 件（新規・更新文書での警告 0 件） |
 
@@ -152,9 +158,10 @@ related_documents:
 
 ---
 
-## 6. 未検証事項・後続計画
+## 6. Step 3 検証完了および後続計画
 
-- Step 3（外部アダプタの `Verifier` / `Fallback` 結合、オンメモリ IPC 隔離実行、`VERIFY_NG` 注入テスト、および必要に応じた非対角 QP Stage 1 の厳密 SOC 化・近共線行列診断の検討）は別ブランチで実施し、本報告書へ追記する。
+- Step 3（`crates/optir-runtime`: 第2層 `OutcomeVerifier` バイパス禁止 `N-03`、監査ログ `N-04`、オンメモリパイプ IPC 隔離 `A-02`、タイムアウト／クラッシュ／`VERIFY_NG` 注入テスト `AC-06`、および `optir-core` 無変更での汎用 2 パターン検証 `AC-02`）の全 5 件が合格した。
+- 今後の候補: 実ドメインアダプタ接続、必要に応じた Python / C ABI バインディング、非対角 QP Stage 1 の厳密 Cholesky/PSD SOC 化、および近共線行列の条件数診断拡張。
 
 ## 7. 改訂履歴 (Change Log)
 
@@ -162,3 +169,4 @@ related_documents:
 | :--- | :--- | :--- | :--- |
 | Rev.0.1 | 2026-12-20 | xzyozi | 初版作成（Step 1-2 のテスト計画および 2026-12-20 実行証跡を記録） |
 | Rev.0.2 | 2026-12-20 | xzyozi | Step 2 実証検証実験（実験1〜4、`#8`〜`#11`）の実測結果および回帰テスト `TC-010` / `TC-011` を追記 |
+| Rev.0.3 | 2026-12-20 | xzyozi | Step 3（`optir-runtime`、`TC-012`〜`TC-016`、`AC-02` ゼロ差分検証）の実行結果を追記 |

@@ -5,7 +5,7 @@ document_number: "OPTIR-BD-001"
 document_role: "normative"
 ssot_scope: "system_architecture"
 status: "draft"
-version: "0.2"
+version: "0.3"
 created_at: "2026-12-20"
 updated_at: "2026-12-20"
 author: "xzyozi"
@@ -104,8 +104,8 @@ flowchart LR
 | `optir-core::config` | コア契約 | 外出し設定 `SolveConfig` と正規化ハッシュ算出を担う | `ir` |
 | `optir-core::diagnostics` | コア論理 | スキーマ版検査、非有限値・矛盾拒否、係数比・重み比警告を行う | `ir`, `config` |
 | `optir-core::solver` | コア論理 | ソルバポート抽象、`W/U/L` 展開、多段階求解、自己検算、メタデータ生成を行う | `ir`, `config`, `diagnostics`, `clarabel` |
-| `optir-cli` | 外部境界層 | JSON ファイルのデコード／エンコード、単体 `replay`、バッチ `ab` 比較、および汎用制約・調整項目 TOML の読込・合成（予定）を実行する | `optir-core`, `serde_json` |
-| 外部アダプタ（Step 3） | 外部利用側 | ドメイン生データの無次元化、外部 TOML 適用後の外側再線形化、第2層 `Verifier`、縮退指令適用を行う | `optir-core` |
+| `optir-cli` | 外部境界層 | JSON ファイルのデコード／エンコード、単体 `replay`、バッチ `ab` 比較、および汎用制約・調整項目 TOML の読込・合成を実行する | `optir-core`, `serde_json`, `toml` |
+| `optir-runtime` | 実行・隔離・検証層（Step 3） | 第2層 `OutcomeVerifier` 強制通過・`FallbackPolicy`・`AuditRecord`（`N-03`/`N-04`）、オンメモリ・パイプ IPC 隔離実行 `IsolatedProcessSolver`（`A-02`）、および汎用 2 パターン検証アダプタ（`AC-02`）を提供する | `optir-core`, `serde_json` |
 
 ---
 
@@ -130,3 +130,4 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | Rev.0.1 | 2026-12-20 | xzyozi | 初版作成（Step 1-2 の Rust 実装および ADR-002/003 に基づく全体構造・境界を定義） |
 | Rev.0.2 | 2026-12-20 | xzyozi | 汎用制約・調整項目の外部 TOML 管理境界（外部層責務・非常数管理方針）を追記 |
+| Rev.0.3 | 2026-12-20 | xzyozi | Step 3 `optir-runtime`（第2層 `Verifier`・オンメモリパイプ隔離・汎用 2 パターン検証）をコンポーネント表へ反映 |

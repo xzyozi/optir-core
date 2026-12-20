@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/optir-core",
     "crates/optir-cli",
+    "crates/optir-runtime",
 ]
 
 [workspace.package]
