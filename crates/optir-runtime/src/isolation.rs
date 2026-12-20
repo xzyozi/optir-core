@@ -115,9 +115,9 @@ impl OptimizationSolver for IsolatedProcessSolver {
                         if start.elapsed() >= limit {
                             let _ = child.kill();
                             let _ = child.wait();
-                            if let Some(handle) = stdout_handle {
-                                let _ = handle.join();
-                            }
+                            // Do not join stdout_handle on timeout: a runaway grandchild inheriting
+                            // stdout could hold the pipe open past the deadline and stall the parent.
+                            drop(stdout_handle);
                             return fallback_outcome(
                                 snapshot,
                                 config_hash,
