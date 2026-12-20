@@ -4,7 +4,7 @@ document_type: "data_structure_specification"
 document_number: "OPTIR-DS-001"
 document_role: "normative"
 ssot_scope: "persistent_data"
-status: "draft"
+status: "approved"
 version: "0.3"
 created_at: "2026-12-20"
 updated_at: "2026-12-20"
@@ -134,3 +134,4 @@ erDiagram
 | Rev.0.1 | 2026-12-20 | xzyozi | 初版作成（Step 1 サンプルおよび `optir-cli` JSON スキーマ v0.1 を定義） |
 | Rev.0.2 | 2026-12-20 | xzyozi | 外部 TOML 制約・調整プロファイル方針（汎用項目限定・非常数管理・外部層合成）を §2.4 に追記 |
 | Rev.0.3 | 2026-12-20 | xzyozi | `optir-cli::profile` の実装スキーマ・`profile_hash`・未知キー拒否を §2.4 へ反映 |
+| Rev.0.4 | 2026-12-20 | xzyozi | MVP v0.1 Step 1–3（PR #13〜#17）完了・CI 合格に伴い `status: approved` へ昇格 |

@@ -4,7 +4,7 @@ document_type: "test_plan_report"
 document_number: "OPTIR-TEST-001"
 document_role: "evidence"
 ssot_scope: "test_evidence"
-status: "draft"
+status: "approved"
 version: "0.3"
 created_at: "2026-12-20"
 updated_at: "2026-12-20"
@@ -170,3 +170,4 @@ related_documents:
 | Rev.0.1 | 2026-12-20 | xzyozi | 初版作成（Step 1-2 のテスト計画および 2026-12-20 実行証跡を記録） |
 | Rev.0.2 | 2026-12-20 | xzyozi | Step 2 実証検証実験（実験1〜4、`#8`〜`#11`）の実測結果および回帰テスト `TC-010` / `TC-011` を追記 |
 | Rev.0.3 | 2026-12-20 | xzyozi | Step 3（`optir-runtime`、`TC-012`〜`TC-016`、`AC-02` ゼロ差分検証）の実行結果を追記 |
+| Rev.0.4 | 2026-12-20 | xzyozi | PR #17 Linux CI でのタイムアウト時孫プロセス stdout 保持修正（`45c152a`）および全 CI 合格を確認し `status: approved` へ昇格 |
