@@ -1,21 +1,22 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
-import sys
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT))
-
 from optir_py import OptirClient, OptirFfiError, default_config_dict, find_library
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def _get_client() -> OptirClient:
     try:
         return OptirClient(find_library(REPO_ROOT))
     except OptirFfiError as exc:
+        if os.environ.get("OPTIR_REQUIRE_FFI") == "1":
+            raise AssertionError(f"OPTIR_REQUIRE_FFI=1 but optir_ffi library unavailable: {exc}") from exc
         pytest.skip(f"optir_ffi shared library not built: {exc}")
 
 
@@ -46,3 +47,15 @@ def test_python_in_memory_binding_handles_invalid_bounds() -> None:
     out = client.solve(sample, default_config_dict(deterministic_mode=True))
     assert out["status"] == "FALLBACK"
     assert out["reason_code"] == "INVALID_BOUNDS"
+
+
+def test_find_library_respects_env_override(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    fake_lib = tmp_path / "custom_optir_ffi.so"
+    fake_lib.write_bytes(b"")
+    monkeypatch.setenv("OPTIR_FFI_LIB", str(fake_lib))
+    assert find_library(REPO_ROOT) == fake_lib
+
+    missing_lib = tmp_path / "missing_optir_ffi.so"
+    monkeypatch.setenv("OPTIR_FFI_LIB", str(missing_lib))
+    with pytest.raises(OptirFfiError, match="missing file"):
+        find_library(REPO_ROOT)
