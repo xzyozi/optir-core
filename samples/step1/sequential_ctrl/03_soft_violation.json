@@ -1,0 +1,64 @@
+{
+  "schema_version": "0.1",
+  "snapshot_id": "seqctrl_03_soft_violation",
+  "problem_class": "qp",
+  "metadata": {
+    "structure_pattern": "sequential_ctrl",
+    "scenario_kind": "soft_violation",
+    "description": "優先制御量だけでは観測制約を満たせず、ソフト制約の上側スラックを許容しつつ stage 2 の副次制御と調整する断面。"
+  },
+  "variables": [
+    {
+      "id": "ctrl_primary_delta",
+      "lower": -0.08,
+      "upper": 0.08,
+      "x_ref": 0.0,
+      "linear_cost": 0.01,
+      "cost_group": "primary_effort",
+      "change_penalty_group": "chatter_guard",
+      "stage": 1
+    },
+    {
+      "id": "ctrl_secondary_delta",
+      "lower": -0.10,
+      "upper": 0.0,
+      "x_ref": 0.0,
+      "linear_cost": 0.15,
+      "cost_group": "secondary_curtail",
+      "change_penalty_group": "chatter_guard",
+      "stage": 2
+    }
+  ],
+  "quad_terms": [
+    {"var_i": "ctrl_primary_delta", "var_j": "ctrl_primary_delta", "value": 0.08, "cost_group": "chatter_guard", "stage": 1},
+    {"var_i": "ctrl_secondary_delta", "var_j": "ctrl_secondary_delta", "value": 0.30, "cost_group": "chatter_guard", "stage": 2}
+  ],
+  "constraints": [
+    {
+      "id": "obs_band_soft_0",
+      "lower": -0.14,
+      "upper": -0.10,
+      "entries": [
+        {"var_id": "ctrl_primary_delta", "value": 0.50},
+        {"var_id": "ctrl_secondary_delta", "value": 0.40}
+      ],
+      "is_soft": true,
+      "slack_group_upper": "obs_upper_slack",
+      "slack_group_lower": "obs_lower_slack",
+      "stage": 1
+    },
+    {
+      "id": "hard_equipment_limit",
+      "lower": -0.15,
+      "upper": 0.15,
+      "entries": [
+        {"var_id": "ctrl_primary_delta", "value": 1.0},
+        {"var_id": "ctrl_secondary_delta", "value": 0.5}
+      ],
+      "is_soft": false,
+      "slack_group_upper": null,
+      "slack_group_lower": null,
+      "stage": 1
+    }
+  ]
+}

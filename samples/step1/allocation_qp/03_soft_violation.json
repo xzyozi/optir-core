@@ -1,0 +1,77 @@
+{
+  "schema_version": "0.1",
+  "snapshot_id": "alloc_03_soft_violation",
+  "problem_class": "qp",
+  "metadata": {
+    "structure_pattern": "allocation_qp",
+    "scenario_kind": "soft_violation",
+    "description": "ハード制約を満たしつつ、目標リスク帯（ソフト制約）の超過をスラックで許容して妥協解を得る断面。"
+  },
+  "variables": [
+    {
+      "id": "delta_u0",
+      "lower": -0.30,
+      "upper": 0.30,
+      "x_ref": 0.0,
+      "linear_cost": -0.10,
+      "cost_group": "return_linear",
+      "change_penalty_group": "turnover_quad",
+      "stage": 2
+    },
+    {
+      "id": "delta_u1",
+      "lower": -0.30,
+      "upper": 0.30,
+      "x_ref": 0.0,
+      "linear_cost": -0.04,
+      "cost_group": "return_linear",
+      "change_penalty_group": "turnover_quad",
+      "stage": 2
+    },
+    {
+      "id": "delta_u2",
+      "lower": -0.20,
+      "upper": 0.20,
+      "x_ref": 0.0,
+      "linear_cost": 0.03,
+      "cost_group": "return_linear",
+      "change_penalty_group": "turnover_quad",
+      "stage": 2
+    }
+  ],
+  "quad_terms": [
+    {"var_i": "delta_u0", "var_j": "delta_u0", "value": 0.35, "cost_group": "risk_cov", "stage": 2},
+    {"var_i": "delta_u1", "var_j": "delta_u1", "value": 0.30, "cost_group": "risk_cov", "stage": 2},
+    {"var_i": "delta_u2", "var_j": "delta_u2", "value": 0.25, "cost_group": "risk_cov", "stage": 2},
+    {"var_i": "delta_u0", "var_j": "delta_u1", "value": 0.10, "cost_group": "risk_cov", "stage": 2}
+  ],
+  "constraints": [
+    {
+      "id": "mandatory_rebalance_floor",
+      "lower": 0.18,
+      "upper": 0.40,
+      "entries": [
+        {"var_id": "delta_u0", "value": 1.0},
+        {"var_id": "delta_u1", "value": 1.0}
+      ],
+      "is_soft": false,
+      "slack_group_upper": null,
+      "slack_group_lower": null,
+      "stage": 1
+    },
+    {
+      "id": "soft_factor_band",
+      "lower": -0.08,
+      "upper": 0.08,
+      "entries": [
+        {"var_id": "delta_u0", "value": 0.8},
+        {"var_id": "delta_u1", "value": 0.7},
+        {"var_id": "delta_u2", "value": -0.2}
+      ],
+      "is_soft": true,
+      "slack_group_upper": "risk_band_upper_slack",
+      "slack_group_lower": "risk_band_lower_slack",
+      "stage": 1
+    }
+  ]
+}
