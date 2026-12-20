@@ -5,7 +5,7 @@ document_number: "OPTIR-DD-001"
 document_role: "normative"
 ssot_scope: "module_behavior"
 status: "draft"
-version: "0.2"
+version: "0.3"
 created_at: "2026-12-20"
 updated_at: "2026-12-20"
 author: "xzyozi"
@@ -35,7 +35,7 @@ related_documents:
 - **本書の正本範囲**: `module_behavior`。インメモリ DTO 契約、ソルバポート、辞書式ステージ制御、ソフト制約展開、理由コード遷移、機能テスト要件 `TR-xxx` を定義する。
 - **責務の対象外**:
   - システム全体のヘキサゴナル方針 → [OPTIR-BD-001](./OPTIR-BD-001_基本設計書.md)
-  - 外部 JSON 永続化フォーマット → [OPTIR-DS-001](./OPTIR-DS-001_データ構造仕様書.md)
+  - 外部 JSON 永続化フォーマットおよび外部 TOML 制約・調整プロファイル方針（汎用項目限定・非常数管理） → [OPTIR-DS-001](./OPTIR-DS-001_データ構造仕様書.md)
   - 品質ゲートの実行条件と合格基準 → [OPTIR-ENV-001](../setup/OPTIR-ENV-001_環境・開発基盤仕様書.md)
   - 具体的なテストケース・証跡 → [OPTIR-TEST-001](../test/OPTIR-TEST-001_テスト計画・結果報告書.md)
 
@@ -117,3 +117,4 @@ stateDiagram-v2
 | :--- | :--- | :--- | :--- |
 | Rev.0.1 | 2026-12-20 | xzyozi | 初版作成（Step 2 `optir-core` / `optir-cli` 実装および契約テスト観点を反映） |
 | Rev.0.2 | 2026-12-20 | xzyozi | Step 2 実証検証実験の結果（近共線制約、線形 Stage 1 `ε_lex` 境界、非対角接平面ドリフト、内点法双対残渣）および `TC-010`/`TC-011` 対応を反映 |
+| Rev.0.3 | 2026-12-20 | xzyozi | 外部 TOML プロファイルの責務外明記（外部層で合成しインメモリ DTO のみを受領）を追記 |
