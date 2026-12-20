@@ -5,7 +5,7 @@ document_number: "OPTIR-BD-001"
 document_role: "normative"
 ssot_scope: "system_architecture"
 status: "draft"
-version: "0.1"
+version: "0.2"
 created_at: "2026-12-20"
 updated_at: "2026-12-20"
 author: "xzyozi"
@@ -38,7 +38,7 @@ related_documents:
 - **対象外範囲**:
   - 整数・離散変数（MILP / MISOCP）、多断面時間結合（MPC）、外部ドメインの非線形シミュレータ、予測ロジック（`S-03`・`S-04` によりアダプタ層または非スコープへ分離）
 - **利用者・呼び出し元**: 外部ドメインアダプタ（インメモリ直接呼出）、調整担当者（`optir-cli` 経由のオフライン検証）
-- **前提・制約**: コア内部に永続状態・ファイル I/O・ドメイン固有名を持たない（[ADR-002](../adr/ADR-002_インメモリIR境界と汎用表現.md)）。
+- **前提・制約**: コア内部に永続状態・ファイル I/O・ドメイン固有名を持たない（[ADR-002](../adr/ADR-002_インメモリIR境界と汎用表現.md)）。一部の汎用制約・調整項目は外部 TOML ファイルで管理するが、常数管理（物理・数学・ドメイン固定定数等）の置き場とはしない。
 
 | ID | 区分 | 要件 | 目標値・基準 | 測定方法・確認先 | 正本 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -104,8 +104,8 @@ flowchart LR
 | `optir-core::config` | コア契約 | 外出し設定 `SolveConfig` と正規化ハッシュ算出を担う | `ir` |
 | `optir-core::diagnostics` | コア論理 | スキーマ版検査、非有限値・矛盾拒否、係数比・重み比警告を行う | `ir`, `config` |
 | `optir-core::solver` | コア論理 | ソルバポート抽象、`W/U/L` 展開、多段階求解、自己検算、メタデータ生成を行う | `ir`, `config`, `diagnostics`, `clarabel` |
-| `optir-cli` | 外部境界層 | JSON ファイルのデコード／エンコード、単体 `replay`、バッチ `ab` 比較を実行する | `optir-core`, `serde_json` |
-| 外部アダプタ（Step 3） | 外部利用側 | ドメイン生データの無次元化、外側再線形化、第2層 `Verifier`、縮退指令適用を行う | `optir-core` |
+| `optir-cli` | 外部境界層 | JSON ファイルのデコード／エンコード、単体 `replay`、バッチ `ab` 比較、および汎用制約・調整項目 TOML の読込・合成（予定）を実行する | `optir-core`, `serde_json` |
+| 外部アダプタ（Step 3） | 外部利用側 | ドメイン生データの無次元化、外部 TOML 適用後の外側再線形化、第2層 `Verifier`、縮退指令適用を行う | `optir-core` |
 
 ---
 
@@ -129,3 +129,4 @@ flowchart LR
 | 版数 | 改訂日 | 変更者 | 変更内容・変更理由 (Why) |
 | :--- | :--- | :--- | :--- |
 | Rev.0.1 | 2026-12-20 | xzyozi | 初版作成（Step 1-2 の Rust 実装および ADR-002/003 に基づく全体構造・境界を定義） |
+| Rev.0.2 | 2026-12-20 | xzyozi | 汎用制約・調整項目の外部 TOML 管理境界（外部層責務・非常数管理方針）を追記 |

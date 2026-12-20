@@ -5,12 +5,12 @@ document_number: "OPTIR-DS-001"
 document_role: "normative"
 ssot_scope: "persistent_data"
 status: "draft"
-version: "0.1"
+version: "0.2"
 created_at: "2026-12-20"
 updated_at: "2026-12-20"
 author: "xzyozi"
 owner: "xzyozi"
-purpose: "外部保存・リプレイ・A/B比較用の JSON シリアライズ形式（OptimizationSnapshot / SolveConfig / SolveOutcome / AbReport）とスキーマ互換性規約を定義するため"
+purpose: "外部保存・リプレイ・A/B比較用の JSON シリアライズ形式および外部 TOML 制約・調整プロファイル方針（汎用項目限定・非常数管理）を定義するため"
 related_documents:
   - "ドキュメントガバナンス（相対パス: ../README.md）"
   - "OPTIR-BD-001 基本設計書（相対パス: ./OPTIR-BD-001_基本設計書.md）"
@@ -108,6 +108,18 @@ erDiagram
 - `OutcomeJson`：`snapshot_id`, `schema_version`, `config_hash`（16進64bit FNV-1a）, `status`（`"OPTIMAL"` / `"FALLBACK"`）, `reason_code`, `values`, `objective_by_stage`, `constraint_duals`, `lower_bound_duals`, `upper_bound_duals`, `slacks`（`{upper, lower}`）, `active_constraints`（`id`, `kind`, `dual`）, `diagnostics`（`coeff_scale_ratio`, `weight_scale_ratio`, `min_diag_quad`, `primal_residual`, `warnings`）, `iterations`, `solve_time_ms`。
 - `AbReport`：`total_snapshots`, `baseline_config_hash`, `candidate_config_hash`, `baseline_fallback_rate`, `candidate_fallback_rate`, `baseline_p95_ms`, `baseline_p99_ms`, `candidate_p95_ms`, `candidate_p99_ms`, `regressions`, `cases`。
 
+### 2.4 外部制約・調整プロファイル方針（TOML / 設計中）
+
+一部の汎用的な制約・調整項目を人間がコメント付きで編集・管理できるよう、外部プロファイル形式として **TOML**（UTF-8、BOM なし、LF）を採用する方針とする。本節は実装前の設計方針を定義する。
+
+| 観点 | 方針 |
+| :--- | :--- |
+| ファイル形式 | TOML（コメント可・差分レビュー容易） |
+| 対象範囲（汎用項目のみ） | 論理グループ重み、ランプ幅、ソフト化可否・優先ステージ等の運用調整、汎用制約の上下限調整、ソルバ制御値（`budget_ms`・反復上限・許容誤差） |
+| 非対象（非常数管理） | 物理定数・数学定数・ドメイン固有の変換係数・実装上の不変定数・静的な業務式などの「常数管理」は原則として扱わない |
+| 責務境界 | 読込・検証・インメモリ構造体への合成は外部層（`optir-cli` / アダプタ層）のみで実施し、`optir-core` はファイル I/O 非依存を維持する |
+| 再現性・互換性 | 既存 JSON スキーマと同様にスキーマ版チェックを必須とし、適用内容をハッシュ化して監査・A/B比較へ残す方針とする |
+
 ---
 
 ## 3. 改訂履歴 (Change Log)
@@ -115,3 +127,4 @@ erDiagram
 | 版数 | 改訂日 | 変更者 | 変更内容・変更理由 (Why) |
 | :--- | :--- | :--- | :--- |
 | Rev.0.1 | 2026-12-20 | xzyozi | 初版作成（Step 1 サンプルおよび `optir-cli` JSON スキーマ v0.1 を定義） |
+| Rev.0.2 | 2026-12-20 | xzyozi | 外部 TOML 制約・調整プロファイル方針（汎用項目限定・非常数管理・外部層合成）を §2.4 に追記 |
