@@ -40,8 +40,10 @@ cargo run -p optir-cli -- replay samples/step1/sequential_ctrl/03_soft_violation
 cargo run -p optir-cli -- ab samples/step1
 cargo build --release -p optir-ffi
 
-# Python 品質・サンプル契約テスト
-uv run --no-sync ruff check . && uv run --no-sync ruff format --check . && uv run --no-sync mypy . && uv run --no-sync pytest -v
+# Python 品質・サンプル契約テスト（optir-ffi 実結合）
+cargo build --release --locked -p optir-ffi
+OPTIR_REQUIRE_FFI=1 uv run --no-sync pytest -v
+uv run --no-sync ruff check . && uv run --no-sync ruff format --check . && uv run --no-sync mypy .
 
 # ドキュメント・Mermaid 検証
 python3 .github/scripts/validate_docs.py docs README.md

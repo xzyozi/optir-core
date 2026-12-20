@@ -47,7 +47,7 @@ related_documents:
 | Rust ソルバ依存 | `clarabel = "0.11.1"` | LP / QP / SOCP 錐内点法ソルバ | `crates/optir-core/Cargo.toml` |
 | CLI 直列化依存 | `serde = "1"`, `serde_json = "1"`, `toml = "0.8"` | 外部 JSON サンプル読込・TOML プロファイル読込・結果出力 | `crates/optir-cli/Cargo.toml` |
 | ランタイム隔離依存 | `serde = "1"`, `serde_json = "1"` | オンメモリパイプ IPC 直列化（`optir-worker`） | `crates/optir-runtime/Cargo.toml` |
-| C ABI / Python 境界 | `cdylib` + Python 標準 `ctypes` | 同一プロセス・インメモリ呼び出し（`optir_ffi.h` / `OptirClient`、追加外部依存なし） | `crates/optir-ffi/Cargo.toml` / `optir_py/` |
+| C ABI / Python 境界 | `cdylib` + `optir_py`（標準 `ctypes`, `py.typed`） | 同一プロセス・インメモリ呼び出し（`optir_ffi.h` / `OptirClient`、探索順: `OPTIR_FFI_LIB` → パッケージ同梱 → `target/{release,debug}`） | `crates/optir-ffi/Cargo.toml` / `optir_py/` / `pyproject.toml` |
 | Python 検証基盤 | Python 3.10 以上（`.python-version` 準拠）＋ `uv` | Step 1 サンプル契約テスト・文書検証 | `pyproject.toml` / `uv.lock` |
 | Python 開発ツール | `pytest`, `ruff`, `mypy`（`dev` extra） | Python 静的解析・型検査・テスト | `pyproject.toml` |
 | Node.js（CI） | Mermaid CLI 実行環境 | Markdown 内 Mermaid 図構文検証 | `.github/workflows/validate-mermaid.yml` |
@@ -61,7 +61,7 @@ related_documents:
 | **QG-001** | Rust 書式検査 | 全 Rust クレート | `cargo fmt --all --check` | 差分なし（終了コード 0） | `.github/ci.sh`（PR / Push） |
 | **QG-002** | Rust 静的解析 | 全 Rust ターゲット | `cargo clippy --workspace --all-targets --locked -- -D warnings` | 警告 0 件（終了コード 0） | `.github/ci.sh`（PR / Push） |
 | **QG-003** | Rust 単体・結合テスト | `optir-core` / `optir-cli` / `optir-runtime` / `optir-ffi` | `cargo test --workspace --locked` | 全テストケース合格（スキップなし） | `.github/ci.sh`（PR / Push） |
-| **QG-004** | Python 品質・契約テスト | `tests/`・`pyproject.toml` | `uv run --no-sync ruff check .` / `ruff format --check .` / `mypy .` / `pytest -v` | 全検査エラー 0 件・全テスト合格 | `ci-python.yml`（PR / Push） |
+| **QG-004** | Python 品質・契約テスト | `optir_py/`・`tests/`・`pyproject.toml` | `cargo build --release --locked -p optir-ffi` ＋ `uv run --no-sync ruff check .` / `ruff format --check .` / `mypy .` / `OPTIR_REQUIRE_FFI=1 pytest -v` | 全検査エラー 0 件・FFI 実結合含む全テスト合格（スキップなし） | `ci-python.yml`（PR / Push） |
 | **QG-005** | 文書ガバナンス検証 | `docs/`・`README.md` | `python3 .github/scripts/validate_docs.py docs README.md` | エラー 0 件（終了コード 0） | `validate-docs.yml`（PR / Push） |
 | **QG-006** | Mermaid 構文検証 | `docs/`・`README.md` | `node .github/scripts/validateMermaidMarkdown.mjs --all` | 全図の構文エラー 0 件 | `validate-mermaid.yml`（PR / Push） |
 
@@ -72,3 +72,4 @@ related_documents:
 | Rev.0.1 | 2026-12-20 | xzyozi | 初版作成（Rust ワークスペース・Python テスト環境および品質ゲート QG-001〜QG-006 を定義） |
 | Rev.0.2 | 2026-12-20 | xzyozi | `optir-runtime`・`toml` 依存の反映および MVP v0.1 Step 1–3 完了に伴い `status: approved` へ昇格 |
 | Rev.0.3 | 2026-12-20 | xzyozi | `#20` `crates/optir-ffi`（`cdylib`・`unsafe` 局所化）および `optir_py`（ゼロ依存 `ctypes`）を追記 |
+| Rev.0.4 | 2026-12-20 | xzyozi | `optir_py` パッケージ化（`py.typed`, `OPTIR_FFI_LIB` 解決規約）および `QG-004` での `optir-ffi` 実結合強制（`OPTIR_REQUIRE_FFI=1`）を反映 |
