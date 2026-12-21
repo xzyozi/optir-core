@@ -7,7 +7,7 @@ ssot_scope: "persistent_data"
 status: "approved"
 version: "0.3"
 created_at: "2026-12-20"
-updated_at: "2026-12-20"
+updated_at: "2026-12-22"
 author: "xzyozi"
 owner: "xzyozi"
 purpose: "外部保存・リプレイ・A/B比較用の JSON シリアライズ形式および外部 TOML 制約・調整プロファイル方針（汎用項目限定・非常数管理）を定義するため"
@@ -29,7 +29,7 @@ related_documents:
 
 - **管理対象**: オフラインの単体リプレイ（`F-02`）、バッチ A/B 比較（`F-07`）、および Step 1 サンプル検証（`samples/step1/`）で永続化・受け渡しされる JSON ファイル群。
 - **データ形式・文字コード・改行**: JSON（RFC 8259 準拠）、UTF-8（BOM なし）、改行コード LF。
-- **非有限値の扱い**: RFC 8259 の標準 JSON では `NaN` / `Infinity` を表現できないため、非有限値拒否（`AC-05`）の契約検証はインメモリ DTO 境界（[OPTIR-DD-001](./OPTIR-DD-001_最適化コア詳細設計書.md)）で直接行う。
+- **非有限値の扱い**: RFC 8259 の標準 JSON では `NaN` / `Infinity` を表現できないため、上下限なし（下限 $-\infty$ / 上限 $+\infty$）は `Option<f64>` の **`null`** で表現する（`#33`、Python / IPC / CLI の全 3 経路で共通）。`NaN` および誤った符号の無限大（下限 $+\infty$ / 上限 $-\infty$）の拒否（`AC-05`）はインメモリ DTO 境界（[OPTIR-DD-001](./OPTIR-DD-001_最適化コア詳細設計書.md)）および Python クライアントで検証する。
 - **機密性・ドメイン非依存性**: ドメイン固有名・物理単位・機密情報・絶対パスを含めない。
 
 ### 1.2 データ境界（永続化正本 vs インメモリ DTO）
@@ -73,7 +73,7 @@ erDiagram
 | フィールド | 型 | 必須 | 制約・説明 |
 | :--- | :--- | :---: | :--- |
 | `id` | 文字列 | 必須 | 空文字不可・重複不可 |
-| `lower` / `upper` | 数値 | 必須 | 有限数値（単体テスト等の境界仕様上は片側非有限もインメモリ側で許容） |
+| `lower` / `upper` | 数値または null | 必須 | 有限数値、または無限大（`lower: null` は $-\infty$、`upper: null` は $+\infty$） |
 | `x_ref` | 数値 | 任意 | 変化量ペナルティ・ランプ幅の基準値（既定 `0.0`） |
 | `linear_cost` | 数値 | 任意 | 一次目的係数（既定 `0.0`） |
 | `cost_group` | 文字列または null | 任意 | `SolveConfig.group_weights` で重み倍率を上書きする論理グループ名 |
@@ -85,7 +85,7 @@ erDiagram
 | 構造 | 主なフィールド | 説明 |
 | :--- | :--- | :--- |
 | `QuadTermJson` | `var_i`, `var_j`, `value`, `cost_group`, `stage` | $\frac{1}{2} x^T Q x$ の疎エントリ（加算集約、上三角へ正規化） |
-| `ConstraintJson` | `id`, `lower`, `upper`, `entries`, `is_soft`, `slack_group_upper`, `slack_group_lower`, `stage` | 両側線形制約 `lower <= A x <= upper` およびソフトスラック付与可否 |
+| `ConstraintJson` | `id`, `lower`, `upper`, `entries`, `is_soft`, `slack_group_upper`, `slack_group_lower`, `stage` | 両側線形制約 `lower <= A x <= upper`（`null` は下限 $-\infty$ / 上限 $+\infty$）およびソフトスラック付与可否 |
 | `SparseEntryJson` | `var_id`, `value` | 制約行列 $A$ の 1 要素（`var_id` は `variables[].id` に実在必須） |
 
 ### 2.2 外出し設定（`ConfigJson`）
@@ -135,3 +135,4 @@ erDiagram
 | Rev.0.2 | 2026-12-20 | xzyozi | 外部 TOML 制約・調整プロファイル方針（汎用項目限定・非常数管理・外部層合成）を §2.4 に追記 |
 | Rev.0.3 | 2026-12-20 | xzyozi | `optir-cli::profile` の実装スキーマ・`profile_hash`・未知キー拒否を §2.4 へ反映 |
 | Rev.0.4 | 2026-12-20 | xzyozi | MVP v0.1 Step 1–3（PR #13〜#17）完了・CI 合格に伴い `status: approved` へ昇格 |
+| Rev.0.5 | 2026-12-22 | xzyozi | `#33` JSON 3 経路（CLI / IPC / Python）で無限大境界値を `Option<f64>`（`null`）で表現する規約を明記 |

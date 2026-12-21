@@ -24,8 +24,8 @@ pub struct SnapshotJson {
 #[derive(Debug, Deserialize)]
 pub struct VariableJson {
     pub id: String,
-    pub lower: f64,
-    pub upper: f64,
+    pub lower: Option<f64>,
+    pub upper: Option<f64>,
     #[serde(default)]
     pub x_ref: f64,
     #[serde(default)]
@@ -55,8 +55,8 @@ pub struct SparseEntryJson {
 #[derive(Debug, Deserialize)]
 pub struct ConstraintJson {
     pub id: String,
-    pub lower: f64,
-    pub upper: f64,
+    pub lower: Option<f64>,
+    pub upper: Option<f64>,
     pub entries: Vec<SparseEntryJson>,
     #[serde(default)]
     pub is_soft: bool,
@@ -186,8 +186,8 @@ pub fn load_snapshot_file(path: &Path) -> Result<OptimizationSnapshot, String> {
             .into_iter()
             .map(|v| VariableSpec {
                 id: v.id,
-                lower: v.lower,
-                upper: v.upper,
+                lower: v.lower.unwrap_or(f64::NEG_INFINITY),
+                upper: v.upper.unwrap_or(f64::INFINITY),
                 x_ref: v.x_ref,
                 linear_cost: v.linear_cost,
                 cost_group: v.cost_group,
@@ -211,8 +211,8 @@ pub fn load_snapshot_file(path: &Path) -> Result<OptimizationSnapshot, String> {
             .into_iter()
             .map(|c| ConstraintSpec {
                 id: c.id,
-                lower: c.lower,
-                upper: c.upper,
+                lower: c.lower.unwrap_or(f64::NEG_INFINITY),
+                upper: c.upper.unwrap_or(f64::INFINITY),
                 entries: c
                     .entries
                     .into_iter()

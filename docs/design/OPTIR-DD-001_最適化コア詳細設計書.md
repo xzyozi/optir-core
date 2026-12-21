@@ -7,7 +7,7 @@ ssot_scope: "module_behavior"
 status: "approved"
 version: "0.3"
 created_at: "2026-12-20"
-updated_at: "2026-12-20"
+updated_at: "2026-12-22"
 author: "xzyozi"
 owner: "xzyozi"
 purpose: "optir-core（事前診断、W/U/L ソフト制約展開、辞書式多段階求解、自己残差検算、理由コード遷移）の関数契約・DTO・状態遷移を定義するため"
@@ -77,7 +77,7 @@ stateDiagram-v2
 
 1. **事前数値診断（`F-03`, `N-05`）**:
    - `schema_version` が `"0.1"` 以外なら即座に `ReasonCode::UnsupportedSchema` を返す。
-   - 変数配列空、重複 ID、未定義変数参照、`NaN`・`x_ref`/`linear_cost`/`quad_terms`/`entries` の非有限値、負の重みは `ReasonCode::InvalidInput` で拒否する。
+   - 変数配列空、重複 ID、未定義変数参照、`NaN`・`x_ref`/`linear_cost`/`quad_terms`/`entries` の非有限値、負の重み、および QP における各ステージ目的関数の二次行列 $P$ の非半正定性（負の対角・不定・零対角かつ非零非対角）は `ReasonCode::InvalidInput` で拒否する（`#32`）。
    - ランプ幅適用後の変数上下限または制約上下限で `lower > upper` となる場合は `ReasonCode::InvalidBounds` で拒否する。
    - 制約非零係数レンジ比（`scale_ratio_warn_threshold` 超過 → `LARGE_COEFF_RANGE`）、有効重み倍率（`weight_ratio_warn_threshold` 超過 → `LARGE_WEIGHT_RATIO`）、極小対角二次項（`min_diag_quad_warn_threshold` 未満 → `TINY_QUAD_DIAG`）を構造化警告として記録する。
    - **実測に基づくノイズ抑制（`#19`）**: 有効重み倍率チェックの対象から、ゼロ近傍の一次信号係数（`min_linear_cost_for_ratio` 未満、既定 `1e-3`）および非対角二次相関項（`var_i != var_j`、弱相関は不良条件ではないため）を除外し、静穏断面での誤警告を抑止する。
@@ -87,7 +87,7 @@ stateDiagram-v2
    - 目的関数には設定由来の一次重みと二次重み `slack_quad_weight` を付与し、`SolveOutcome.slacks` へ `upper` / `lower` を分離して返す。
 3. **辞書式多段階求解（`F-04`）**:
    - 登場するステージ番号を昇順に処理し、各段の最適値 $J_k^*$ に対し許容緩和 $\epsilon_k = \max(\text{stage\_abs\_tol}, \text{stage\_rel\_tol} \cdot |J_k^*|)$ を加えた上界制約を次段へ引き継ぐ。線形 Stage 1 における `MaxIter` 退避を避けるため、既定値は `stage_abs_tol = 1e-6`, `stage_rel_tol = 1e-5` とする（`1e-8` 以下での退避を実証済み）。
-   - 前段が線形目的のみなら線形不等式として、対角二次目的を含む場合は `SecondOrderConeT` エピグラフ表現により厳密に拘束する。非対角二次項を含む前段に対しては最適点での線形接平面上界と診断警告 `STAGE_OFFDIAG_LINEARIZED` を併用する。なお、非対角二次前段の最適点が領域内部（勾配ゼロ）にある場合は接平面が拘束力を失うため、警告の監視および将来の Cholesky/PSD SOC 厳密化を要する（[OPTIR-TEST-001 §5.2](../test/OPTIR-TEST-001_テスト計画・結果報告書.md)）。
+   - 前段が線形目的のみなら線形不等式として、二次目的（対角・非対角・半正定）を含む場合は対角ピボット因子分解 $P = F^T F$ を用いた `SecondOrderConeT` エピグラフ表現により厳密に拘束する（`#31`）。
 4. **決定性・時間上限（`N-01`, `N-02`）**:
    - バックエンド（`ClarabelSolver`）は `max_threads = 1`、直接法 `"qdldl"` を固定し、`BTreeMap` / `BTreeSet` による決定的な列・行順で問題を構築する。
    - `deterministic_mode == true` の場合は壁時計 `time_limit` を無効化し、`max_iters` のみで終了条件を制御する。
@@ -121,3 +121,4 @@ stateDiagram-v2
 | Rev.0.3 | 2026-12-20 | xzyozi | 外部 TOML プロファイルの責務外明記（外部層で合成しインメモリ DTO のみを受領）を追記 |
 | Rev.0.4 | 2026-12-20 | xzyozi | MVP v0.1 Step 1–3（PR #13〜#17）完了・CI 合格に伴い `status: approved` へ昇格 |
 | Rev.0.5 | 2026-12-20 | xzyozi | `#19` 実データ検証で判明した `LARGE_WEIGHT_RATIO` ノイズ抑制（`min_linear_cost_for_ratio`・対角二次項限定）およびエッジケース許容方針を反映 |
+| Rev.0.6 | 2026-12-22 | xzyozi | `#32` 目的関数二次行列 $P$ の半正定性事前検査、および `#31` 対角ピボット因子分解による非対角二次ステージロックの SOCP エピグラフ厳密化を反映 |
