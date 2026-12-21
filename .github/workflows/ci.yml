@@ -1,12 +1,12 @@
 name: CI
 
-# 言語非依存の CI 入口。プロジェクト固有のビルド・テストは次の契約で実行する。
-#   - .github/ci.sh
-#   - Makefile の `ci` ターゲット
+# 言語非依存の CI 入口。optir-core では `.github/ci.sh` を実行する。
+#   - .github/ci.sh (Rust: fmt / clippy / test)
+#   - Makefile の `ci` ターゲット (フォールバック)
 #
 # 契約が無い場合の扱いは、ソースコードの有無で動的に決める。
-#   - ソースコードがある(派生プロジェクト): 設定漏れとして失敗する
-#   - ソースコードがない(このテンプレート自体): 警告のみで成功する
+#   - ソースコードがある: 設定漏れとして失敗する
+#   - ソースコードがない: 警告のみで成功する
 # リポジトリ変数 CI_REQUIRE_CONTRACT で上書きできる。
 #   - true : 契約が無ければ常に失敗する
 #   - false: 契約が無くても常に成功する(警告のみ)
@@ -57,6 +57,20 @@ jobs:
           else
             echo "has_source=false" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Cache Cargo dependencies and build artifacts
+        if: steps.detect.outputs.runner != 'none'
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cargo-ci-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-ci-${{ hashFiles('rust-toolchain.toml') }}-
+            ${{ runner.os }}-cargo-ci-
 
       - name: Run project CI script
         if: steps.detect.outputs.runner == 'script'

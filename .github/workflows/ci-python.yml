@@ -47,12 +47,11 @@ jobs:
         if: steps.check_pyproject.outputs.has_pyproject == 'true'
         uses: actions/setup-python@v5
         with:
-          python-version: ${{ hashFiles('.python-version') != '' && '' || '3.12' }}
-          python-version-file: ${{ hashFiles('.python-version') != '' && '.python-version' || '' }}
+          python-version-file: '.python-version'
 
       - name: Synchronize development dependencies
         if: steps.check_pyproject.outputs.has_pyproject == 'true'
-        run: uv sync --extra dev
+        run: uv sync --locked --extra dev
 
       - name: Run Ruff linter
         if: steps.check_pyproject.outputs.has_pyproject == 'true'
@@ -79,6 +78,20 @@ jobs:
             echo "No Python files found outside hidden/excluded directories; skipping Mypy check."
           fi
 
+      - name: Cache Cargo dependencies and build artifacts
+        if: steps.check_pyproject.outputs.has_pyproject == 'true'
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cargo-ffi-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-ffi-${{ hashFiles('rust-toolchain.toml') }}-
+            ${{ runner.os }}-cargo-ffi-
+
       - name: Build optir-ffi shared library
         if: steps.check_pyproject.outputs.has_pyproject == 'true'
         run: cargo build --release --locked -p optir-ffi
@@ -87,12 +100,4 @@ jobs:
         if: steps.check_pyproject.outputs.has_pyproject == 'true'
         env:
           OPTIR_REQUIRE_FFI: "1"
-        run: |
-          uv run --no-sync pytest || {
-            exit_code=$?
-            if [ $exit_code -eq 5 ]; then
-              echo "No tests collected (exit code 5); treating as success."
-              exit 0
-            fi
-            exit $exit_code
-          }
+        run: uv run --no-sync pytest
