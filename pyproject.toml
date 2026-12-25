@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 # プロジェクト固有の情報（ここだけ書き換えればOK）
 name = "optir-core"
-version = "0.0.2"
+version = "0.0.3"
 description = "Generic single-slice LP/QP constrained optimization core (MVP v0.1)"
 readme = "README.md"
 license = "Apache-2.0"
