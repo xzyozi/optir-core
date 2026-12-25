@@ -4,8 +4,8 @@ on:
   pull_request:
     branches: [main, develop]
     paths:
-      - 'src/**/*.py'
-      - 'app/**/*.py'
+      - 'optir_py/**/*.py'
+      - 'tools/**/*.py'
       - 'tests/**/*.py'
       - 'pyproject.toml'
       - 'uv.lock'
@@ -72,12 +72,12 @@ jobs:
           fi
 
           BASE_SHA="${{ github.event.pull_request.base.sha }}"
-          CHANGED_SRC=$(git diff --name-only --diff-filter=ACMR "${BASE_SHA}...HEAD" -- 'src/**/*.py' 'app/**/*.py')
-          CHANGED_TESTS=$(git diff --name-only --diff-filter=ACMR "${BASE_SHA}...HEAD" -- 'tests/**/*.py' 'pyproject.toml' 'uv.lock')
+          CHANGED_SRC=$(git diff --name-only --diff-filter=ACMR "${BASE_SHA}...HEAD" -- ':(glob)optir_py/**/*.py' ':(glob)tools/**/*.py')
+          CHANGED_TESTS=$(git diff --name-only --diff-filter=ACMR "${BASE_SHA}...HEAD" -- ':(glob)tests/**/*.py' 'pyproject.toml' 'uv.lock')
 
           if [ -n "$CHANGED_SRC" ]; then
             PATTERNS=$(printf '%s\n' "$CHANGED_SRC" \
-              | sed -E 's|^src/||; s|\.py$||; s|/|.|g; s|(^|\.)__init__$||' \
+              | sed -E 's|\.py$||; s|/|.|g; s#(^|\.)__init__$##' \
               | awk 'NF {print $1".*"}' \
               | sort -u \
               | tr '\n' ' ')

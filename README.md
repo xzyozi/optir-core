@@ -29,6 +29,31 @@
 - `docs/`: 要求、設計、ADR、環境仕様、手順、検証結果などのドキュメント（[`docs/README.md`](docs/README.md) 準拠）
 - `.github/`: CI 契約（`.github/ci.sh`）、ワークフロー定義、検証スクリプト
 
+## 他プロジェクトからの利用（Git submodule 不要）
+
+本リポジトリは Git submodule にせず、Cargo の Git 依存または Python パッケージとして利用します。
+
+### Rust（Cargo Git 依存）
+
+利用側の `Cargo.toml` にタグ固定で追加します（Private レジストリは不要です）。
+
+```toml
+[dependencies]
+optir-core = { git = "https://github.com/xzyozi/optir-core.git", tag = "v0.0.2" }
+# 隔離実行・Verifier境界も使う場合
+optir-runtime = { git = "https://github.com/xzyozi/optir-core.git", tag = "v0.0.2" }
+```
+
+### Python（`.venv` / `site-packages`）
+
+```bash
+uv add "optir-core @ git+https://github.com/xzyozi/optir-core.git@v0.0.2"
+# または: pip install "optir-core @ git+https://github.com/xzyozi/optir-core.git@v0.0.2"
+```
+
+> **注意**: 現在の wheel には共有ライブラリ（`liboptir_ffi.{so,dylib}` / `optir_ffi.dll`）を同梱していません。
+> Python から利用する場合は、`cargo build --release -p optir-ffi` でビルドしたライブラリへのパスを環境変数 `OPTIR_FFI_LIB` で指定してください。
+
 ## 検証・CLI 実行コマンド
 
 ```bash
