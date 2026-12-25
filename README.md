@@ -39,16 +39,16 @@
 
 ```toml
 [dependencies]
-optir-core = { git = "https://github.com/xzyozi/optir-core.git", tag = "v0.0.2" }
+optir-core = { git = "https://github.com/xzyozi/optir-core.git", tag = "v0.0.3" }
 # 隔離実行・Verifier境界も使う場合
-optir-runtime = { git = "https://github.com/xzyozi/optir-core.git", tag = "v0.0.2" }
+optir-runtime = { git = "https://github.com/xzyozi/optir-core.git", tag = "v0.0.3" }
 ```
 
 ### Python（`.venv` / `site-packages`）
 
 ```bash
-uv add "optir-core @ git+https://github.com/xzyozi/optir-core.git@v0.0.2"
-# または: pip install "optir-core @ git+https://github.com/xzyozi/optir-core.git@v0.0.2"
+uv add "optir-core @ git+https://github.com/xzyozi/optir-core.git@v0.0.3"
+# または: pip install "optir-core @ git+https://github.com/xzyozi/optir-core.git@v0.0.3"
 ```
 
 > **注意**: 現在の wheel には共有ライブラリ（`liboptir_ffi.{so,dylib}` / `optir_ffi.dll`）を同梱していません。
