@@ -33,8 +33,8 @@ pub struct WireSnapshot {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct WireVariable {
     pub id: String,
-    pub lower: f64,
-    pub upper: f64,
+    pub lower: Option<f64>,
+    pub upper: Option<f64>,
     pub x_ref: f64,
     pub linear_cost: f64,
     pub cost_group: Option<String>,
@@ -60,8 +60,8 @@ pub struct WireSparseEntry {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct WireConstraint {
     pub id: String,
-    pub lower: f64,
-    pub upper: f64,
+    pub lower: Option<f64>,
+    pub upper: Option<f64>,
     pub entries: Vec<WireSparseEntry>,
     pub is_soft: bool,
     pub slack_group_upper: Option<String>,
@@ -162,8 +162,8 @@ impl From<&OptimizationSnapshot> for WireSnapshot {
                 .iter()
                 .map(|v| WireVariable {
                     id: v.id.clone(),
-                    lower: v.lower,
-                    upper: v.upper,
+                    lower: encode_lower(v.lower),
+                    upper: encode_upper(v.upper),
                     x_ref: v.x_ref,
                     linear_cost: v.linear_cost,
                     cost_group: v.cost_group.clone(),
@@ -187,8 +187,8 @@ impl From<&OptimizationSnapshot> for WireSnapshot {
                 .iter()
                 .map(|c| WireConstraint {
                     id: c.id.clone(),
-                    lower: c.lower,
-                    upper: c.upper,
+                    lower: encode_lower(c.lower),
+                    upper: encode_upper(c.upper),
                     entries: c
                         .entries
                         .iter()
@@ -225,8 +225,8 @@ impl TryFrom<WireSnapshot> for OptimizationSnapshot {
                 .into_iter()
                 .map(|v| VariableSpec {
                     id: v.id,
-                    lower: v.lower,
-                    upper: v.upper,
+                    lower: v.lower.unwrap_or(f64::NEG_INFINITY),
+                    upper: v.upper.unwrap_or(f64::INFINITY),
                     x_ref: v.x_ref,
                     linear_cost: v.linear_cost,
                     cost_group: v.cost_group,
@@ -250,8 +250,8 @@ impl TryFrom<WireSnapshot> for OptimizationSnapshot {
                 .into_iter()
                 .map(|c| ConstraintSpec {
                     id: c.id,
-                    lower: c.lower,
-                    upper: c.upper,
+                    lower: c.lower.unwrap_or(f64::NEG_INFINITY),
+                    upper: c.upper.unwrap_or(f64::INFINITY),
                     entries: c
                         .entries
                         .into_iter()
@@ -476,6 +476,22 @@ impl TryFrom<WireOutcome> for SolveOutcome {
             iterations: w.iterations,
             solve_time_ms: w.solve_time_ms,
         })
+    }
+}
+
+fn encode_lower(v: f64) -> Option<f64> {
+    if v == f64::NEG_INFINITY {
+        None
+    } else {
+        Some(v)
+    }
+}
+
+fn encode_upper(v: f64) -> Option<f64> {
+    if v == f64::INFINITY {
+        None
+    } else {
+        Some(v)
     }
 }
 

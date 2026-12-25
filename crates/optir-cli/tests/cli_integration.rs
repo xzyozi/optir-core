@@ -274,3 +274,30 @@ gravity_constant = 9.81
     let _ = std::fs::remove_file(bad_ver);
     assert!(!res_ver.status.success());
 }
+
+#[test]
+fn replay_supports_null_as_unbounded_bounds() {
+    let tmp = std::env::temp_dir().join("optir_unbounded_replay.json");
+    std::fs::write(
+        &tmp,
+        r#"{
+  "schema_version": "0.1",
+  "snapshot_id": "cli_unbounded",
+  "problem_class": "qp",
+  "variables": [
+    {"id": "x", "lower": null, "upper": null, "linear_cost": -2.0}
+  ],
+  "quad_terms": [
+    {"var_i": "x", "var_j": "x", "value": 2.0}
+  ],
+  "constraints": [
+    {"id": "cap", "lower": null, "upper": 0.5, "entries": [{"var_id": "x", "value": 1.0}]}
+  ]
+}"#,
+    )
+    .unwrap();
+    let out = run_cli(&["replay", tmp.to_str().unwrap()]);
+    let _ = std::fs::remove_file(tmp);
+    assert_eq!(out["status"], "OPTIMAL");
+    assert!((out["values"]["x"].as_f64().unwrap() - 0.5).abs() < 1e-5);
+}

@@ -394,3 +394,256 @@ fn tiny_linear_signal_does_not_trigger_weight_ratio_noise() {
         .iter()
         .any(|w| w.code == "LARGE_WEIGHT_RATIO"));
 }
+
+#[test]
+fn rejects_negative_diag_and_non_psd_quadratic_matrix() {
+    let solver = ClarabelSolver;
+    let cfg = SolveConfig {
+        deterministic_mode: true,
+        ..SolveConfig::default()
+    };
+
+    // 1. Negative diagonal quadratic term
+    let neg_diag = OptimizationSnapshot {
+        schema_version: "0.1".to_string(),
+        snapshot_id: "neg_diag".to_string(),
+        problem_class: ProblemClass::Qp,
+        variables: vec![VariableSpec {
+            id: "x".to_string(),
+            lower: -2.0,
+            upper: 2.0,
+            x_ref: 0.0,
+            linear_cost: 0.0,
+            cost_group: None,
+            change_penalty_group: None,
+            stage: 1,
+        }],
+        quad_terms: vec![QuadTerm {
+            var_i: "x".to_string(),
+            var_j: "x".to_string(),
+            value: -2.0,
+            cost_group: None,
+            stage: 1,
+        }],
+        constraints: vec![],
+    };
+    let out_neg = solver.solve(&neg_diag, &cfg);
+    assert_eq!(out_neg.status, SolveStatus::Fallback);
+    assert_eq!(out_neg.reason_code, ReasonCode::InvalidInput);
+
+    // 2. Positive diagonal but indefinite P = [[1, 2], [2, 1]]
+    let indef = OptimizationSnapshot {
+        schema_version: "0.1".to_string(),
+        snapshot_id: "indef_p".to_string(),
+        problem_class: ProblemClass::Qp,
+        variables: vec![
+            VariableSpec {
+                id: "x".to_string(),
+                lower: -2.0,
+                upper: 2.0,
+                x_ref: 0.0,
+                linear_cost: 0.0,
+                cost_group: None,
+                change_penalty_group: None,
+                stage: 1,
+            },
+            VariableSpec {
+                id: "y".to_string(),
+                lower: -2.0,
+                upper: 2.0,
+                x_ref: 0.0,
+                linear_cost: 0.0,
+                cost_group: None,
+                change_penalty_group: None,
+                stage: 1,
+            },
+        ],
+        quad_terms: vec![
+            QuadTerm {
+                var_i: "x".to_string(),
+                var_j: "x".to_string(),
+                value: 1.0,
+                cost_group: None,
+                stage: 1,
+            },
+            QuadTerm {
+                var_i: "y".to_string(),
+                var_j: "y".to_string(),
+                value: 1.0,
+                cost_group: None,
+                stage: 1,
+            },
+            QuadTerm {
+                var_i: "x".to_string(),
+                var_j: "y".to_string(),
+                value: 2.0,
+                cost_group: None,
+                stage: 1,
+            },
+        ],
+        constraints: vec![],
+    };
+    let out_indef = solver.solve(&indef, &cfg);
+    assert_eq!(out_indef.status, SolveStatus::Fallback);
+    assert_eq!(out_indef.reason_code, ReasonCode::InvalidInput);
+
+    // 3. Zero diagonal with non-zero off-diagonal P = [[0, 1], [1, 0]]
+    let mut zero_diag_off = indef.clone();
+    zero_diag_off.quad_terms = vec![QuadTerm {
+        var_i: "x".to_string(),
+        var_j: "y".to_string(),
+        value: 1.0,
+        cost_group: None,
+        stage: 1,
+    }];
+    let out_zero_off = solver.solve(&zero_diag_off, &cfg);
+    assert_eq!(out_zero_off.status, SolveStatus::Fallback);
+    assert_eq!(out_zero_off.reason_code, ReasonCode::InvalidInput);
+
+    // 4. Positive quad term multiplied by negative cost_group weight
+    let mut neg_group = neg_diag.clone();
+    neg_group.quad_terms[0].value = 1.0;
+    neg_group.quad_terms[0].cost_group = Some("g".to_string());
+    let mut neg_cfg = cfg.clone();
+    neg_cfg.group_weights.insert("g".to_string(), -1.0);
+    let out_neg_grp = solver.solve(&neg_group, &neg_cfg);
+    assert_eq!(out_neg_grp.status, SolveStatus::Fallback);
+    assert_eq!(out_neg_grp.reason_code, ReasonCode::InvalidInput);
+}
+
+#[test]
+fn lexicographic_offdiag_quadratic_stage_lock_is_exact() {
+    let solver = ClarabelSolver;
+    let cfg = SolveConfig {
+        deterministic_mode: true,
+        stage_abs_tol: 1e-6,
+        stage_rel_tol: 1e-5,
+        ..SolveConfig::default()
+    };
+
+    // Stage 1: f1(x, y) = 0.5*(x^2 + y^2) + 0.8*x*y - 1.8*x - 1.8*y
+    // Unique interior optimum at (1, 1) with f1 = -1.8 and grad f1 = (0, 0).
+    // Stage 2 maximizes z <= 0.5*(x + y), which tries to push (x, y) to (2, 2).
+    let snap = OptimizationSnapshot {
+        schema_version: "0.1".to_string(),
+        snapshot_id: "offdiag_exact_lock".to_string(),
+        problem_class: ProblemClass::Qp,
+        variables: vec![
+            VariableSpec {
+                id: "x".to_string(),
+                lower: -2.0,
+                upper: 2.0,
+                x_ref: 0.0,
+                linear_cost: -1.8,
+                cost_group: None,
+                change_penalty_group: None,
+                stage: 1,
+            },
+            VariableSpec {
+                id: "y".to_string(),
+                lower: -2.0,
+                upper: 2.0,
+                x_ref: 0.0,
+                linear_cost: -1.8,
+                cost_group: None,
+                change_penalty_group: None,
+                stage: 1,
+            },
+            VariableSpec {
+                id: "z".to_string(),
+                lower: -2.0,
+                upper: 2.0,
+                x_ref: 0.0,
+                linear_cost: -1.0,
+                cost_group: None,
+                change_penalty_group: None,
+                stage: 2,
+            },
+        ],
+        quad_terms: vec![
+            QuadTerm {
+                var_i: "x".to_string(),
+                var_j: "x".to_string(),
+                value: 1.0,
+                cost_group: None,
+                stage: 1,
+            },
+            QuadTerm {
+                var_i: "y".to_string(),
+                var_j: "y".to_string(),
+                value: 1.0,
+                cost_group: None,
+                stage: 1,
+            },
+            QuadTerm {
+                var_i: "x".to_string(),
+                var_j: "y".to_string(),
+                value: 0.8,
+                cost_group: None,
+                stage: 1,
+            },
+        ],
+        constraints: vec![ConstraintSpec {
+            id: "link".to_string(),
+            lower: f64::NEG_INFINITY,
+            upper: 0.0,
+            entries: vec![
+                SparseEntry {
+                    var_id: "z".to_string(),
+                    value: 1.0,
+                },
+                SparseEntry {
+                    var_id: "x".to_string(),
+                    value: -0.5,
+                },
+                SparseEntry {
+                    var_id: "y".to_string(),
+                    value: -0.5,
+                },
+            ],
+            is_soft: false,
+            slack_group_upper: None,
+            slack_group_lower: None,
+            stage: 1,
+        }],
+    };
+
+    let out = solver.solve(&snap, &cfg);
+    assert_eq!(out.status, SolveStatus::Optimal);
+    let x = out.values["x"];
+    let y = out.values["y"];
+    let f1_stage1 = out.objective_by_stage[0].objective;
+    let f1_final = 0.5 * (x * x + y * y) + 0.8 * x * y - 1.8 * x - 1.8 * y;
+    let eps = cfg.stage_abs_tol.max(cfg.stage_rel_tol * f1_stage1.abs());
+    assert!(
+        f1_final - f1_stage1 <= eps + 1e-6,
+        "stage 1 objective degraded beyond tolerance: stage1={f1_stage1}, final={f1_final}, eps={eps}"
+    );
+    assert!(
+        !out.diagnostics
+            .warnings
+            .iter()
+            .any(|w| w.code == "STAGE_OFFDIAG_LINEARIZED"),
+        "exact SOCP lock should not emit tangent warning: {:?}",
+        out.diagnostics.warnings
+    );
+
+    // Also verify rank-deficient PSD matrix P = [[1, 1], [1, 1]] (0.5*(x+y)^2).
+    let mut rank_def = snap;
+    rank_def.variables[0].linear_cost = -2.0;
+    rank_def.variables[1].linear_cost = -2.0;
+    rank_def.quad_terms[2].value = 1.0;
+    let out_rd = solver.solve(&rank_def, &cfg);
+    assert_eq!(out_rd.status, SolveStatus::Optimal);
+    let xr = out_rd.values["x"];
+    let yr = out_rd.values["y"];
+    let f1_rd_stage1 = out_rd.objective_by_stage[0].objective;
+    let f1_rd_final = 0.5 * (xr + yr).powi(2) - 2.0 * (xr + yr);
+    let eps_rd = cfg
+        .stage_abs_tol
+        .max(cfg.stage_rel_tol * f1_rd_stage1.abs());
+    assert!(
+        f1_rd_final - f1_rd_stage1 <= eps_rd + 1e-6,
+        "rank-deficient PSD stage 1 degraded: stage1={f1_rd_stage1}, final={f1_rd_final}, eps={eps_rd}"
+    );
+}

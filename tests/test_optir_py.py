@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from pathlib import Path
 
@@ -59,3 +60,42 @@ def test_find_library_respects_env_override(monkeypatch: pytest.MonkeyPatch, tmp
     monkeypatch.setenv("OPTIR_FFI_LIB", str(missing_lib))
     with pytest.raises(OptirFfiError, match="missing file"):
         find_library(REPO_ROOT)
+
+
+def test_python_in_memory_binding_supports_unbounded_bounds() -> None:
+    client = _get_client()
+    base = {
+        "schema_version": "0.1",
+        "snapshot_id": "py_unbounded",
+        "problem_class": "qp",
+        "variables": [{"id": "x", "lower": -math.inf, "upper": math.inf, "linear_cost": -2.0}],
+        "quad_terms": [{"var_i": "x", "var_j": "x", "value": 2.0}],
+        "constraints": [
+            {"id": "cap", "lower": None, "upper": 0.5, "entries": [{"var_id": "x", "value": 1.0}]},
+        ],
+    }
+    out = client.solve(base, default_config_dict(deterministic_mode=True))
+    assert out["status"] == "OPTIMAL"
+    assert abs(out["values"]["x"] - 0.5) < 1e-5
+
+    # Also verify invalid infinite sides and NaN are rejected cleanly before JSON serialization.
+    bad_lower = {
+        **base,
+        "variables": [{"id": "x", "lower": math.inf, "upper": 1.0, "linear_cost": 0.0}],
+    }
+    with pytest.raises(OptirFfiError, match="invalid infinite lower bound"):
+        client.solve(bad_lower)
+
+    bad_upper = {
+        **base,
+        "variables": [{"id": "x", "lower": 0.0, "upper": -math.inf, "linear_cost": 0.0}],
+    }
+    with pytest.raises(OptirFfiError, match="invalid infinite upper bound"):
+        client.solve(bad_upper)
+
+    bad_nan = {
+        **base,
+        "variables": [{"id": "x", "lower": math.nan, "upper": 1.0, "linear_cost": 0.0}],
+    }
+    with pytest.raises(OptirFfiError, match="NaN is not allowed"):
+        client.solve(bad_nan)
