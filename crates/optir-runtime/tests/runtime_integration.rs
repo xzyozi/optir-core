@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use optir_core::{
-    ClarabelSolver, OptimizationSnapshot, OptimizationSolver, ReasonCode, SolveConfig,
-    SolveOutcome, SolveStatus,
+    ClarabelSolver, ConstraintSpec, OptimizationSnapshot, OptimizationSolver, ProblemClass,
+    QuadTerm, ReasonCode, SolveConfig, SolveOutcome, SolveStatus, SparseEntry, VariableSpec,
 };
 use optir_runtime::{
     AllocationAdapter, ControlCycleRunner, ExecutionPath, HoldRefFallback, IsolatedProcessSolver,
@@ -151,4 +151,51 @@ fn two_generic_adapters_pass_with_zero_core_diff() {
     );
     assert_eq!(seq_out.audit.execution_path, ExecutionPath::Relinearize);
     assert!(seq_out.audit.verifier_error.unwrap() <= seq.verify_tol);
+}
+
+#[test]
+fn ipc_round_trips_unbounded_infinity_bounds() {
+    let solver = IsolatedProcessSolver::new(worker_bin());
+    let cfg = SolveConfig {
+        deterministic_mode: true,
+        ..SolveConfig::default()
+    };
+    let snap = OptimizationSnapshot {
+        schema_version: "0.1".to_string(),
+        snapshot_id: "ipc_unbounded".to_string(),
+        problem_class: ProblemClass::Qp,
+        variables: vec![VariableSpec {
+            id: "x".to_string(),
+            lower: f64::NEG_INFINITY,
+            upper: f64::INFINITY,
+            x_ref: 0.0,
+            linear_cost: -2.0,
+            cost_group: None,
+            change_penalty_group: None,
+            stage: 1,
+        }],
+        quad_terms: vec![QuadTerm {
+            var_i: "x".to_string(),
+            var_j: "x".to_string(),
+            value: 2.0,
+            cost_group: None,
+            stage: 1,
+        }],
+        constraints: vec![ConstraintSpec {
+            id: "one_sided".to_string(),
+            lower: f64::NEG_INFINITY,
+            upper: 0.5,
+            entries: vec![SparseEntry {
+                var_id: "x".to_string(),
+                value: 1.0,
+            }],
+            is_soft: false,
+            slack_group_upper: None,
+            slack_group_lower: None,
+            stage: 1,
+        }],
+    };
+    let out = solver.solve(&snap, &cfg);
+    assert_eq!(out.status, SolveStatus::Optimal);
+    assert!((out.values["x"] - 0.5).abs() < 1e-5);
 }

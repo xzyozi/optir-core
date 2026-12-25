@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import json
+import math
 import os
 from pathlib import Path
 import sys
@@ -91,6 +92,24 @@ def default_config_dict(**overrides: Any) -> dict[str, Any]:
     return cfg
 
 
+def _encode_bound(value: Any, *, is_upper: bool) -> float | None:
+    """Encode finite bounds as float and unbounded sides (None / +/-inf) as JSON null."""
+    if value is None:
+        return None
+    val = float(value)
+    if math.isinf(val):
+        if is_upper and val > 0:
+            return None
+        if not is_upper and val < 0:
+            return None
+        side = "upper" if is_upper else "lower"
+        raise OptirFfiError(f"invalid infinite {side} bound: {val}")
+    if math.isnan(val):
+        side = "upper" if is_upper else "lower"
+        raise OptirFfiError(f"NaN is not allowed for {side} bound")
+    return val
+
+
 def _normalize_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
     """Normalize optional fields from Step 1 JSON dicts to strict WireSnapshot shape."""
     return {
@@ -100,8 +119,8 @@ def _normalize_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         "variables": [
             {
                 "id": v["id"],
-                "lower": float(v["lower"]),
-                "upper": float(v["upper"]),
+                "lower": _encode_bound(v["lower"], is_upper=False),
+                "upper": _encode_bound(v["upper"], is_upper=True),
                 "x_ref": float(v.get("x_ref", 0.0)),
                 "linear_cost": float(v.get("linear_cost", 0.0)),
                 "cost_group": v.get("cost_group"),
@@ -123,8 +142,8 @@ def _normalize_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         "constraints": [
             {
                 "id": c["id"],
-                "lower": float(c["lower"]),
-                "upper": float(c["upper"]),
+                "lower": _encode_bound(c["lower"], is_upper=False),
+                "upper": _encode_bound(c["upper"], is_upper=True),
                 "entries": [{"var_id": e["var_id"], "value": float(e["value"])} for e in c["entries"]],
                 "is_soft": bool(c.get("is_soft", False)),
                 "slack_group_upper": c.get("slack_group_upper"),
@@ -154,7 +173,8 @@ class OptirClient:
             {
                 "snapshot": _normalize_snapshot(snapshot),
                 "config": req_cfg,
-            }
+            },
+            allow_nan=False,
         ).encode("utf-8")
 
         arr = (ctypes.c_uint8 * len(payload)).from_buffer_copy(payload)

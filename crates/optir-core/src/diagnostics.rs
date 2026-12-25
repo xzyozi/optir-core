@@ -1,9 +1,157 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::config::SolveConfig;
-use crate::ir::{DiagnosticWarning, DiagnosticsReport, OptimizationSnapshot, ReasonCode};
+use crate::ir::{
+    DiagnosticWarning, DiagnosticsReport, OptimizationSnapshot, ProblemClass, ReasonCode,
+};
 
 pub const SUPPORTED_SCHEMA_VERSION: &str = "0.1";
+
+/// Sparse factor representation `P = sum_r f_r f_r^T` for a symmetric PSD matrix `P`.
+#[derive(Debug, Clone)]
+pub struct PsdFactor {
+    pub rows: Vec<Vec<(usize, f64)>>,
+}
+
+/// Validates PSD-ness and factors a symmetric upper-triangular matrix `P` via diagonal pivoting.
+/// Returns `Err` if any entry is non-finite, any original diagonal is negative, or a negative/indefinite pivot occurs.
+pub fn factorize_psd_upper_p(
+    p_entries: &BTreeMap<(usize, usize), f64>,
+) -> Result<PsdFactor, String> {
+    let mut nonzeros: Vec<((usize, usize), f64)> = Vec::new();
+    let mut active_set = BTreeSet::new();
+    let mut has_offdiag = false;
+    let mut max_abs = 0.0_f64;
+
+    for (&(r, c), &val) in p_entries {
+        if !val.is_finite() {
+            return Err(format!(
+                "non-finite quadratic matrix entry P[{r},{c}]={val}"
+            ));
+        }
+        if val.abs() == 0.0 {
+            continue;
+        }
+        let (lo, hi) = if r <= c { (r, c) } else { (c, r) };
+        if lo == hi && val < 0.0 {
+            return Err(format!(
+                "negative diagonal entry in quadratic objective P[{lo},{lo}]={val:.3e}"
+            ));
+        }
+        if lo != hi {
+            has_offdiag = true;
+        }
+        max_abs = max_abs.max(val.abs());
+        active_set.insert(lo);
+        active_set.insert(hi);
+        nonzeros.push(((lo, hi), val));
+    }
+
+    if nonzeros.is_empty() {
+        return Ok(PsdFactor { rows: Vec::new() });
+    }
+
+    if !has_offdiag {
+        let mut rows = Vec::with_capacity(nonzeros.len());
+        for ((i, _), d_ii) in nonzeros {
+            if d_ii > 0.0 {
+                rows.push(vec![(i, d_ii.sqrt())]);
+            }
+        }
+        return Ok(PsdFactor { rows });
+    }
+
+    let psd_tol = 1e-10 * max_abs.max(1.0);
+    let mut cols: Vec<usize> = active_set.into_iter().collect();
+    let k = cols.len();
+    let mut pos: BTreeMap<usize, usize> = BTreeMap::new();
+    for (local, &orig) in cols.iter().enumerate() {
+        pos.insert(orig, local);
+    }
+
+    let mut mat = vec![0.0_f64; k * k];
+    for ((r, c), val) in nonzeros {
+        let lr = pos[&r];
+        let lc = pos[&c];
+        mat[lr * k + lc] += val;
+        if lr != lc {
+            mat[lc * k + lr] += val;
+        }
+    }
+
+    let mut factor_rows: Vec<Vec<(usize, f64)>> = Vec::new();
+    for t in 0..k {
+        let mut best_p = t;
+        let mut best_d = mat[t * k + t];
+        let mut min_d = best_d;
+        for i in (t + 1)..k {
+            let d = mat[i * k + i];
+            if d > best_d {
+                best_d = d;
+                best_p = i;
+            }
+            if d < min_d {
+                min_d = d;
+            }
+        }
+        if min_d < -psd_tol {
+            return Err(format!(
+                "quadratic objective matrix P is not positive semidefinite (negative pivot {min_d:.3e})"
+            ));
+        }
+        if best_d <= psd_tol {
+            let mut max_rem_off = 0.0_f64;
+            for i in t..k {
+                for j in (i + 1)..k {
+                    max_rem_off = max_rem_off.max(mat[i * k + j].abs());
+                }
+            }
+            if max_rem_off > psd_tol {
+                return Err(format!(
+                    "quadratic objective matrix P is not positive semidefinite (zero diagonal with off-diagonal {max_rem_off:.3e})"
+                ));
+            }
+            break;
+        }
+
+        if best_p != t {
+            cols.swap(t, best_p);
+            for j in 0..k {
+                mat.swap(t * k + j, best_p * k + j);
+            }
+            for i in 0..k {
+                mat.swap(i * k + t, i * k + best_p);
+            }
+        }
+
+        let inv_sqrt = 1.0 / mat[t * k + t].sqrt();
+        let mut col_vals = vec![0.0_f64; k - t];
+        let mut sparse_row: Vec<(usize, f64)> = Vec::new();
+        for i in t..k {
+            let f_val = mat[i * k + t] * inv_sqrt;
+            col_vals[i - t] = f_val;
+            if f_val.abs() > 0.0 {
+                sparse_row.push((cols[i], f_val));
+            }
+        }
+        sparse_row.sort_by_key(|&(col, _)| col);
+        factor_rows.push(sparse_row);
+
+        for i in (t + 1)..k {
+            let fi = col_vals[i - t];
+            for j in (t + 1)..=i {
+                let fj = col_vals[j - t];
+                let prod = fi * fj;
+                mat[i * k + j] -= prod;
+                if i != j {
+                    mat[j * k + i] -= prod;
+                }
+            }
+        }
+    }
+
+    Ok(PsdFactor { rows: factor_rows })
+}
 
 #[derive(Debug, Clone)]
 pub struct DiagnosticFailure {
@@ -274,6 +422,49 @@ pub fn diagnose_snapshot(
             }
             if wl > 0.0 {
                 nonzero_weights.push(wl);
+            }
+        }
+    }
+
+    if snapshot.problem_class == ProblemClass::Qp {
+        let mut var_idx: BTreeMap<&str, usize> = BTreeMap::new();
+        for (idx, v) in snapshot.variables.iter().enumerate() {
+            var_idx.insert(v.id.as_str(), idx);
+        }
+        let mut stage_p: BTreeMap<u32, BTreeMap<(usize, usize), f64>> = BTreeMap::new();
+        for (idx, v) in snapshot.variables.iter().enumerate() {
+            if let Some(chg_grp) = v.change_penalty_group.as_deref() {
+                let w_chg = config.group_weight(Some(chg_grp), config.default_change_penalty);
+                if w_chg > 0.0 {
+                    *stage_p
+                        .entry(v.stage)
+                        .or_default()
+                        .entry((idx, idx))
+                        .or_insert(0.0) += w_chg;
+                }
+            }
+        }
+        for q in &snapshot.quad_terms {
+            let i = var_idx[q.var_i.as_str()];
+            let j = var_idx[q.var_j.as_str()];
+            let (r, c) = if i <= j { (i, j) } else { (j, i) };
+            let scale = config.group_weight(q.cost_group.as_deref(), 1.0);
+            let val = q.value * scale;
+            if val.abs() > 0.0 {
+                *stage_p
+                    .entry(q.stage)
+                    .or_default()
+                    .entry((r, c))
+                    .or_insert(0.0) += val;
+            }
+        }
+        for (stage, p_entries) in &stage_p {
+            if let Err(msg) = factorize_psd_upper_p(p_entries) {
+                return Err(DiagnosticFailure {
+                    reason_code: ReasonCode::InvalidInput,
+                    message: format!("stage {stage}: {msg}"),
+                    report,
+                });
             }
         }
     }

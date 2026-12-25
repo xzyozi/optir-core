@@ -8,7 +8,7 @@ use clarabel::solver::{
 };
 
 use crate::config::SolveConfig;
-use crate::diagnostics::{diagnose_snapshot, effective_var_bounds};
+use crate::diagnostics::{diagnose_snapshot, effective_var_bounds, factorize_psd_upper_p};
 use crate::ir::{
     ActiveConstraint, ActiveKind, ConstraintSlack, DiagnosticWarning, DiagnosticsReport,
     OptimizationSnapshot, ProblemClass, ReasonCode, SolveOutcome, SolveStatus, StageObjective,
@@ -139,10 +139,24 @@ impl OptimizationSolver for ClarabelSolver {
                     .stage_abs_tol
                     .max(config.stage_rel_tol * stage_val.abs());
                 let rhs = stage_val + eps - stage_obj.constant;
-                if let Some(lock) =
-                    StageLock::from_objective(&stage_obj, rhs, &solver.solution.x, &mut diag)
-                {
-                    stage_locks.push(lock);
+                match StageLock::from_objective(&stage_obj, rhs) {
+                    Ok(Some(lock)) => stage_locks.push(lock),
+                    Ok(None) => {}
+                    Err(msg) => {
+                        diag.warnings.push(DiagnosticWarning {
+                            code: "STAGE_LOCK_REJECTED".to_string(),
+                            message: msg,
+                            metric: 0.0,
+                        });
+                        return fallback_outcome(
+                            snapshot,
+                            config_hash,
+                            ReasonCode::InvalidInput,
+                            diag,
+                            total_iters,
+                            start.elapsed().as_secs_f64() * 1000.0,
+                        );
+                    }
                 }
             }
 
@@ -252,70 +266,17 @@ struct BaseRows {
 
 enum StageLock {
     Linear(LinearRow),
-    SocpDiag {
-        /// Rows in Clarabel SecondOrderConeT(2 + diag_terms.len())
+    SocpQuad {
+        /// Rows in Clarabel SecondOrderConeT(2 + factor_rows.len())
         rows: Vec<LinearRow>,
     },
 }
 
 impl StageLock {
-    fn from_objective(
-        obj: &StageObjectiveData,
-        rhs: f64,
-        x_star: &[f64],
-        diag: &mut DiagnosticsReport,
-    ) -> Option<Self> {
-        let mut has_offdiag = false;
-        let mut diag_terms: Vec<(usize, f64)> = Vec::new();
-        for (&(i, j), &pij) in &obj.p_entries {
-            if pij.abs() == 0.0 {
-                continue;
-            }
-            if i == j && pij > 0.0 {
-                diag_terms.push((i, pij));
-            } else if i != j {
-                has_offdiag = true;
-            }
-        }
+    fn from_objective(obj: &StageObjectiveData, rhs: f64) -> Result<Option<Self>, String> {
+        let factor = factorize_psd_upper_p(&obj.p_entries)?;
 
-        if has_offdiag {
-            // Linearize smooth quadratic gradient at x_star when off-diagonal coupling exists across stages.
-            diag.warnings.push(DiagnosticWarning {
-                code: "STAGE_OFFDIAG_LINEARIZED".to_string(),
-                message: "off-diagonal quadratic objective in prior stage locked via tangent bound"
-                    .to_string(),
-                metric: 1.0,
-            });
-            let mut grad = obj.q.clone();
-            for (&(i, j), &pij) in &obj.p_entries {
-                if i == j {
-                    grad[i] += pij * x_star[i];
-                } else {
-                    grad[i] += pij * x_star[j];
-                    grad[j] += pij * x_star[i];
-                }
-            }
-            let grad_dot_x: f64 = grad.iter().zip(x_star.iter()).map(|(g, x)| g * x).sum();
-            let eps = (rhs
-                - obj
-                    .q
-                    .iter()
-                    .zip(x_star.iter())
-                    .map(|(q, x)| q * x)
-                    .sum::<f64>())
-            .max(1e-7);
-            let entries: Vec<(usize, f64)> = grad
-                .into_iter()
-                .enumerate()
-                .filter(|(_, v)| v.abs() > 0.0)
-                .collect();
-            return Some(StageLock::Linear(LinearRow {
-                entries,
-                rhs: grad_dot_x + eps,
-            }));
-        }
-
-        if diag_terms.is_empty() {
+        if factor.rows.is_empty() {
             let entries: Vec<(usize, f64)> = obj
                 .q
                 .iter()
@@ -324,13 +285,13 @@ impl StageLock {
                 .filter(|(_, v)| v.abs() > 0.0)
                 .collect();
             if entries.is_empty() {
-                return None;
+                return Ok(None);
             }
-            return Some(StageLock::Linear(LinearRow { entries, rhs }));
+            return Ok(Some(StageLock::Linear(LinearRow { entries, rhs })));
         }
 
-        // Exact SOCP epigraph for 0.5 * sum(d_i y_i^2) + q^T y <= rhs:
-        // s_0 = 1 + rhs - q^T y, s_1 = 1 - rhs + q^T y, s_{2+k} = sqrt(2 * d_k) * y_k
+        // Exact SOCP epigraph for 0.5 * ||F y||_2^2 + q^T y <= rhs:
+        // s_0 = 1 + rhs - q^T y, s_1 = 1 - rhs + q^T y, s_{2+r} = sqrt(2) * f_r^T y
         let q_pos: Vec<(usize, f64)> = obj
             .q
             .iter()
@@ -339,7 +300,7 @@ impl StageLock {
             .filter(|(_, v)| v.abs() > 0.0)
             .collect();
         let q_neg: Vec<(usize, f64)> = q_pos.iter().map(|&(i, v)| (i, -v)).collect();
-        let mut rows = Vec::with_capacity(2 + diag_terms.len());
+        let mut rows = Vec::with_capacity(2 + factor.rows.len());
         rows.push(LinearRow {
             entries: q_pos,
             rhs: 1.0 + rhs,
@@ -348,13 +309,17 @@ impl StageLock {
             entries: q_neg,
             rhs: 1.0 - rhs,
         });
-        for (idx, d_ii) in diag_terms {
+        let sqrt_2 = std::f64::consts::SQRT_2;
+        for f_row in factor.rows {
             rows.push(LinearRow {
-                entries: vec![(idx, -(2.0 * d_ii).sqrt())],
+                entries: f_row
+                    .into_iter()
+                    .map(|(col, val)| (col, -sqrt_2 * val))
+                    .collect(),
                 rhs: 0.0,
             });
         }
-        Some(StageLock::SocpDiag { rows })
+        Ok(Some(StageLock::SocpQuad { rows }))
     }
 }
 
@@ -628,7 +593,7 @@ fn assemble_constraints(
     }
 
     for lock in locks {
-        if let StageLock::SocpDiag { rows } = lock {
+        if let StageLock::SocpQuad { rows } = lock {
             cones.push(SecondOrderConeT(rows.len()));
             for r in rows {
                 push_row(r);
