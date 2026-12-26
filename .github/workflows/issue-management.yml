@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Label stale issues
-        uses: actions/stale@v9
+        uses: actions/stale@v11
         with:
           # Issue のみ対象。PR は対象外。
           days-before-issue-stale: 30
